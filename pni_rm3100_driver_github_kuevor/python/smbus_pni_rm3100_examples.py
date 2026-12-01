@@ -33,51 +33,8 @@ def execute_self_test():
 collect_single_measurement
     Collect a single measurement.
 """
-def collect_single_measurement():
-    pni_object = pni_rm3100.PniRm3100()
-    i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
+# def collect_single_measurement():
 
-    pni_object.print_status_statements = True
-
-    # Assign PNI Device Address
-    # Default is I2C_ADDR_LL (0x20)
-    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_HH)
-
-    # Take the settings we've assigned and write them their respective registers on the Magnetometer 
-    # Note: 'write_config()' will call the following functions and write values
-    # to various registers on the RM3100
-    #   write_bist   (bist register)
-    #   write_poll   (poll register)
-    #   write_ccr    (ccr register)
-    #   write_tmrc   (tmrc register)
-    #   write_hshake (hshake register)
-    #   write_cmm    (cmm register)
-    smbus_pni_rm3100.write_config(i2cbus, pni_object)
-
-    # # Assign CCR Values
-    # # Here, we set X, Y, and Z CCR values to the default value of 0x00C8 = 200
-    # # See page 28 of the datasheet for more details
-    # # Note: 'assign_xyz_ccr' also adjusts the 'scaling' values which are used to convert measured data to physical units of uT (microTesla)
-    # pni_object.assign_xyz_ccr(x_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
-    #                           y_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
-    #                           z_ccr_in = pni_object.CcrRegister.CCR_DEFAULT)
-
-    # # Assign TMRC Values
-    # # Here, we set X, Y, and Z TMRC values to allow the sensors to be read at approximately 37Hz
-    # # Note, if the sample rate set by TMRC is higher than allowable from the CCR values, 
-    # # then CCR values will be used for that axis and the TMRC value will be ignored for that axis
-    # # (See note at end of pg31 of datasheet for an example)
-    # pni_object.assign_tmrc(pni_object.TmrcRegister.TMRC_37HZ)
-
-    # disable CMM
-    pni_object.assign_cmm_byte(cmm_start=False)
-    smbus_pni_rm3100.write_cmm(i2cbus, pni_object)
-
-    # enable single measurement collection
-    pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-    smbus_pni_rm3100.write_poll(i2cbus, pni_object)
-
-    x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
 
 
 

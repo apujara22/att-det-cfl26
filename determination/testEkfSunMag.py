@@ -12,18 +12,35 @@ from ekf_sun import EKF_SunMag
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
-import collectSunData
+import pni_rm3100
+import smbus_pni_rm3100
+import smbus2
+
+import qwiic_icm20948
+import sys
+
+from AD7998_instructor import AD7998
+
 
 # Test the filter with actual data
 
 class AD_ekf:
 
     def __init__(self):
+        # for sensors
+        self.pni_object = pni_rm3100.PniRm3100()
+        self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
+
+        # for data collection
+        self.rate = 10  # Hz
+
+        # for sample data generation
         self.num_samples = 100
         self.magMeas = None
         self.sunMeas = None
         self.gyrMeas = None
 
+        # for plotting
         self.h = None
         self.s = None
 
@@ -31,26 +48,84 @@ class AD_ekf:
 
         self.DCMs = None
 
-    def collectData(self):
-        rate = 10   # Hz
-        
+    def configureSensors(self):
+        # Configure magnetometer
+
+        self.pni_object.print_status_statements = True
+
+        # Assign PNI Device Address
+        # Default is I2C_ADDR_LL (0x20)
+        self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_HH)
+
+        # Assign CCR, TMRC, CMM, POLL
+        self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+                                y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+                                z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
+        self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
+        self.pni_object.assign_cmm_byte(cmm_start=False)
+        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+
+        # Take the settings we've assigned and write them their respective registers on the Magnetometer 
+        smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
+
+        # Configure photodiodes
+        AD7998_ADDR = 0x23
+        self.adc_object = AD7998(AD7998_ADDR)
+
+        # Configure IMU
+        self.IMU = qwiic_icm20948.QwiicIcm20948()
+        self.IMU.begin()
+        self.IMU.setFullScaleRangeGyro(0b00)
+        self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
+
+    def collectData(self):     
+        # set up for data collection loop
         startTime = time.time()
         diffTime = 0
 
-        while diffTime < (1/rate):
-            sunMeas = collectSunData.collect(rate)
-            sunMeas = self.generateSampleData(sunMeas)
+        # data collection loop
+        while diffTime < (1/self.rate):
+            # Collect measurements
+            self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+            v2, v3, v4, v5, v6 = self.collectSunMeas()
+            self.IMU.getAgmt()
 
+            # Process measurements
+            x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
+            sunVolts = np.array((v2, v3, v4, v5, v6))
+
+            magMeas = np.array((x_mag_val, y_mag_val, z_mag_val))
+            sunMeas = self.calcSunVec(sunVolts)
+            gyrMeas = np.array((self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw)) / self.gyroSensitivityScale
+
+            # Perform estimation!
+            
+            
+            # Wait until it's time to sample again
             sampleTime = time.time()
             diffTime = startTime - sampleTime
             numSamples += 1
 
-            diffTime = time.time() - (startTime + (1/rate))
+            diffTime = time.time() - (startTime + (1/self.rate))
             if (diffTime) < 0:
                 time.sleep(-diffTime)
 
             
+    def collectSunMeas(self):
+        ADC_CH2 = 2
+        ADC_CH3 = 3
+        ADC_CH4 = 4
+        ADC_CH5 = 5
+        ADC_CH6 = 6
 
+        rawCounts = self.adc_object.get_data()
+        voltage2 = (rawCounts[ADC_CH2]/4096) * 3.0
+        voltage3 = (rawCounts[ADC_CH3]/4096) * 3.0
+        voltage4 = (rawCounts[ADC_CH4]/4096) * 3.0
+        voltage5 = (rawCounts[ADC_CH5]/4096) * 3.0
+        voltage6 = (rawCounts[ADC_CH6]/4096) * 3.0
+
+        return np.array((voltage2, voltage3, voltage4, voltage5, voltage6))
 
     def generateSampleData(self):
 
@@ -350,7 +425,8 @@ class AD_ekf:
         #plt.close()
 
     def main(self):
-        self.generateSampleData()
+        self.configureSensors()
+        self.collectData()
         self.estimate()
         # plot2d(Q, magTrue, self.q0)
         self.plot()

@@ -35,7 +35,7 @@ def collect(rate):
     data5 = 0
     data6 = 0
 
-    while diffTime < (1/rate):
+    while diffTime <= (0):                      # changed this to just collect one measurement
         rawCounts = ADC.get_data()
 
         rawVolts2 = (rawCounts[ADC_CH2]/4096) * 3.0
