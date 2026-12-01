@@ -2,6 +2,7 @@ import numpy as np
 import ahrs
 import datetime
 import time
+import os
 
 from ahrs.utils import WMM
 from ahrs import DCM
@@ -31,8 +32,10 @@ class AD_ekf:
         self.pni_object = pni_rm3100.PniRm3100()
         self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
 
-        # for data collection
-        self.rate = 10  # Hz
+        # for data collection (USER INPUTS)
+        self.rate = 10                                  # [Hz]
+        self.fileRegen = 300                            # [sec]
+        self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
 
         # for sample data generation
         self.num_samples = 100
@@ -47,6 +50,7 @@ class AD_ekf:
         self.q0 = None
 
         self.DCMs = None
+
 
     def configureSensors(self):
         # Configure magnetometer
@@ -78,35 +82,66 @@ class AD_ekf:
         self.IMU.setFullScaleRangeGyro(0b00)
         self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
 
-    def collectData(self):     
+
+    def estimationLoop(self):
+        SAVE = True
+
+        # initialize filter
+        ekf = EKF_SunMag(mag_ref=self.h, noises=self.processNoise, frame='ENU', frequency=1)
+        Q_k = self.q0
+
         # set up for data collection loop
-        startTime = time.time()
+        sampleTime = time.time()
         diffTime = 0
+        numSamples = 0
 
-        # data collection loop
+        # Set up data recording
+        directory = "./Results"
+        fileName = os.path.join(directory, str(time.time())+".csv")
+        os.makedirs(directory, exist_ok=True)
+
+        header = "unixTime,q0,q1,q2,q3,sunX,sunY,sunZ\n"
+        if SAVE:
+            print(f"files will be saved to {fileName}")
+            with open(fileName, 'a') as f:
+                f.write(header)
+                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},{"0"},{"0"},{"0"}\n")            
+
+        """
+        STATE ESTIMATION LOOP
+
+        This is the primary loop for collecting data points and updating the state estimation.
+        """
+        # Data collection loop
         while diffTime < (1/self.rate):
+            sampleTime = time.time()
+
             # Collect measurements
-            self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-            v2, v3, v4, v5, v6 = self.collectSunMeas()
-            self.IMU.getAgmt()
-
-            # Process measurements
-            x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
-            sunVolts = np.array((v2, v3, v4, v5, v6))
-
-            magMeas = np.array((x_mag_val, y_mag_val, z_mag_val))
-            sunMeas = self.calcSunVec(sunVolts)
-            gyrMeas = np.array((self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw)) / self.gyroSensitivityScale
+            sunMeas = self.collectSunMeas()
+            magMeas = self.collectMagMeas()
+            gyrMeas = self.collectGyrMeas()            
 
             # Perform estimation!
-            
-            
-            # Wait until it's time to sample again
-            sampleTime = time.time()
-            diffTime = startTime - sampleTime
+            Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
+            Q_k = Q_k1
             numSamples += 1
 
-            diffTime = time.time() - (startTime + (1/self.rate))
+            # Write to next row of csv file
+            if SAVE:
+                if numSamples > (self.fileRegen * self.rate):
+                    fileName = os.path.join(directory, str(time.time())+".csv")
+                    with open(fileName, 'a') as f:
+                        f.write(header)
+                    numSamples = 0
+                with open(fileName, 'a') as f:
+                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
+
+            # Wait until it's time to sample again
+            curTime = time.time()
+            diffTime = sampleTime - curTime
+            numSamples += 1
+
+            diffTime = time.time() - (sampleTime + (1/self.rate))
             if (diffTime) < 0:
                 time.sleep(-diffTime)
 
@@ -125,7 +160,42 @@ class AD_ekf:
         voltage5 = (rawCounts[ADC_CH5]/4096) * 3.0
         voltage6 = (rawCounts[ADC_CH6]/4096) * 3.0
 
-        return np.array((voltage2, voltage3, voltage4, voltage5, voltage6))
+        sunVolts = np.array((voltage2, voltage3, voltage4, voltage5, voltage6))
+        sunMeas = self.calcSunVec(sunVolts)
+
+        return sunMeas
+
+
+    def collectMagMeas(self):
+        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+        x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
+
+        magMeas = np.array((x_mag_val, y_mag_val, z_mag_val))
+
+        return magMeas
+
+
+    def collectGyrMeas(self):
+        self.IMU.getAgmt()
+        gyrMeas = np.array((self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw)) / self.gyroSensitivityScale
+
+        return gyrMeas
+
+
+    # Takes in the measured sun vector as [+X, -X, +Y, -Y, +Z]
+    def calcSunVec(self, sunMeas):
+        sunMeas[1] = -sunMeas[1]
+        sunMeas[3] = -sunMeas[3]
+
+        sunX = max(sunMeas[0], sunMeas[1])
+        sunY = max(sunMeas[2], sunMeas[3])
+        sunZ = sunMeas[4]
+
+        sun_vec = np.array(sunX, sunY, sunZ)
+        sun_vec = sun_vec / np.linalg.norm(sun_vec)
+
+        return sun_vec
+
 
     def generateSampleData(self):
 
@@ -197,49 +267,7 @@ class AD_ekf:
         self.q0 = DCM0.to_q()
 
         print("made quaternion\n")
-
-
-    # Takes in the measured sun vector as [+X, -X, +Y, -Y, +Z]
-    def calcSunVec(self, sunMeas):
-        sunMeas[1] = -sunMeas[1]
-        sunMeas[3] = -sunMeas[3]
-
-        sunX = max(sunMeas[0], sunMeas[1])
-        sunY = max(sunMeas[2], sunMeas[3])
-        sunZ = sunMeas[4]
-
-        sun_vec = np.array(sunX, sunY, sunZ)
-        sun_vec = sun_vec / np.linalg.norm(sun_vec)
-
-        return sun_vec
-
-
-    def estimate(self):
-
-        # num_samples = np.size(magMeas)
-        # Q = np.zeros((num_samples, 4))
-
-        # Q[0] = q0
         
-        # ekf = EKF(mag_ref=magTrue, noises=[0.1**2, 0.3**2, 0.5**2], frame='ENU', frequency=1)
-        # for t in range(1, num_samples):
-        #     Q[t] = ekf.update(q=Q[t-1], gyr=gyrMeas[t], acc=sunMeas[t], mag=magMeas[t])
-        #     print(Q[t])
-
-        ekf = EKF_SunMag(mag_ref=self.h, noises=[0.1**2, 0.3**2, 0.5**2], frame='ENU', frequency=1)
-
-        Q = np.zeros((self.num_samples, 4))
-        self.DCMs = np.zeros((self.num_samples, 3, 3))
-
-        Q[0] = self.q0
-        self.DCMs[0] = Quaternion(self.q0).to_DCM()
-
-        for t in range(1, self.num_samples):
-            # print(f"{gyrMeas[t]}, {sunMeas[t]}, {magMeas[t]}")
-            Q[t] = ekf.update(q=Q[t-1], gyr=self.gyrMeas[t], sun=self.sunMeas[t], mag=self.magMeas[t])
-            self.DCMs[t] = Quaternion(Q[t]).to_DCM()
-            print(Q[t])
-
 
     def plot2d(self, DCMs, magTrue, true1):
 
@@ -426,8 +454,7 @@ class AD_ekf:
 
     def main(self):
         self.configureSensors()
-        self.collectData()
-        self.estimate()
+        self.estimationLoop()
         # plot2d(Q, magTrue, self.q0)
         self.plot()
 
