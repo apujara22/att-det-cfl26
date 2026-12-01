@@ -1,8 +1,9 @@
 import numpy as np
 import ahrs
 import datetime
-from ahrs.utils import WMM
+import time
 
+from ahrs.utils import WMM
 from ahrs import DCM
 from ahrs import Quaternion
 from ahrs.filters import EKF
@@ -10,6 +11,8 @@ from ekf_sun import EKF_SunMag
 
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+
+import collectSunData
 
 # Test the filter with actual data
 
@@ -27,6 +30,26 @@ class AD_ekf:
         self.q0 = None
 
         self.DCMs = None
+
+    def collectData(self):
+        rate = 10   # Hz
+        
+        startTime = time.time()
+        diffTime = 0
+
+        while diffTime < (1/rate):
+            sunMeas = collectSunData.collect(rate)
+            sunMeas = self.generateSampleData(sunMeas)
+
+            sampleTime = time.time()
+            diffTime = startTime - sampleTime
+            numSamples += 1
+
+            diffTime = time.time() - (startTime + (1/rate))
+            if (diffTime) < 0:
+                time.sleep(-diffTime)
+
+            
 
 
     def generateSampleData(self):
@@ -99,6 +122,22 @@ class AD_ekf:
         self.q0 = DCM0.to_q()
 
         print("made quaternion\n")
+
+
+    # Takes in the measured sun vector as [+X, -X, +Y, -Y, +Z]
+    def calcSunVec(self, sunMeas):
+        sunMeas[1] = -sunMeas[1]
+        sunMeas[3] = -sunMeas[3]
+
+        sunX = max(sunMeas[0], sunMeas[1])
+        sunY = max(sunMeas[2], sunMeas[3])
+        sunZ = sunMeas[4]
+
+        sun_vec = np.array(sunX, sunY, sunZ)
+        sun_vec = sun_vec / np.linalg.norm(sun_vec)
+
+        return sun_vec
+
 
     def estimate(self):
 
