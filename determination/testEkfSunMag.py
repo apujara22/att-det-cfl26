@@ -176,6 +176,7 @@ class AD_ekf:
 
     def collectMagMeas(self):
         self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+        smbus_pni_rm3100.write_poll(self.i2cbus, self.pni_object)
         x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
 
         magMeas = np.array([x_mag_val, y_mag_val, z_mag_val])
