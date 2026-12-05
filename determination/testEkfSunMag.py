@@ -168,7 +168,7 @@ class AD_ekf:
         voltage5 = (rawCounts[ADC_CH5]/4096) * 3.0
         voltage6 = (rawCounts[ADC_CH6]/4096) * 3.0
 
-        sunVolts = np.array((voltage2, voltage3, voltage4, voltage5, voltage6))
+        sunVolts = np.array([voltage2, voltage3, voltage4, voltage5, voltage6])
         sunMeas = self.calcSunVec(sunVolts)
 
         return sunMeas
@@ -178,14 +178,14 @@ class AD_ekf:
         self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
         x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
 
-        magMeas = np.array((x_mag_val, y_mag_val, z_mag_val))
+        magMeas = np.array([x_mag_val, y_mag_val, z_mag_val])
 
         return magMeas
 
 
     def collectGyrMeas(self):
         self.IMU.getAgmt()
-        gyrMeas = np.array((self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw)) / self.gyroSensitivityScale
+        gyrMeas = np.array([self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw]) / self.gyroSensitivityScale
 
         return gyrMeas
 
@@ -206,7 +206,7 @@ class AD_ekf:
         sunY = max(sunMeas[1], abs(sunMeas[4]))
         sunZ = sunMeas[3]
 
-        sun_vec = np.array(sunX, sunY, sunZ)
+        sun_vec = np.array([sunX, sunY, sunZ])
         sun_vec = sun_vec / np.linalg.norm(sun_vec)
 
         return sun_vec
