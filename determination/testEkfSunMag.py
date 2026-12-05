@@ -122,9 +122,9 @@ class AD_ekf:
             gyrMeas = self.collectGyrMeas()     
 
             # DEBUG: PRINT MEASUREMENTS
-            print(f"sun vector: {sunMeas}\n")
-            print(f"sun vector: {magMeas}\n")
-            print(f"sun vector: {gyrMeas}\n\n")       
+            print(f"sun vector: {sunMeas}")
+            print(f"mag vector: {magMeas}")
+            print(f"gyro x y z: {gyrMeas}\n")       
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
@@ -132,7 +132,7 @@ class AD_ekf:
             numSamples += 1
 
             # DEBUG
-            print(f"state: {Q_k1}\n\n")
+            print(f"state: {Q_k1}\n")
 
             # Write to next row of csv file
             if SAVE:
@@ -196,11 +196,11 @@ class AD_ekf:
         sunMeas[4] = -sunMeas[4]
 
         # DEBUG: PRINT
-        print(f"+X: {sunMeas[2]}\n")
-        print(f"-X: {sunMeas[0]}\n")
-        print(f"+Y: {sunMeas[1]}\n")
-        print(f"-Y: {sunMeas[4]}\n")
-        print(f"+Z: {sunMeas[3]}\n\n")
+        print(f"+X: {sunMeas[2]}")
+        print(f"-X: {sunMeas[0]}")
+        print(f"+Y: {sunMeas[1]}")
+        print(f"-Y: {sunMeas[4]}")
+        print(f"+Z: {sunMeas[3]}\n")
 
         sunX = max(abs(sunMeas[0]), sunMeas[2])
         sunY = max(sunMeas[1], abs(sunMeas[4]))
