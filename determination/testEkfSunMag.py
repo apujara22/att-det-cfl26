@@ -47,7 +47,7 @@ class AD_ekf:
         self.h = None
         self.s = None
 
-        self.q0 = None
+        self.q0 = np.array([1, 2, 3, 4])
 
         self.DCMs = None
 
@@ -105,7 +105,7 @@ class AD_ekf:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
                 f.write(header)
-                f.write(f"{sampleTime},{Q_k(0)},{Q_k(1)},{Q_k(2)},{Q_k(3)},0,0,0\n")            
+                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},0,0,0\n")            
 
         """
         STATE ESTIMATION LOOP
