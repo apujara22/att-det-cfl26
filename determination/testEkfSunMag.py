@@ -33,7 +33,7 @@ class AD_ekf:
         self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
 
         # for data collection (USER INPUTS)
-        self.rate = 10                                  # [Hz]
+        self.rate = 0.1                                 # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
 
@@ -119,12 +119,20 @@ class AD_ekf:
             # Collect measurements
             sunMeas = self.collectSunMeas()
             magMeas = self.collectMagMeas()
-            gyrMeas = self.collectGyrMeas()            
+            gyrMeas = self.collectGyrMeas()     
+
+            # DEBUG: PRINT MEASUREMENTS
+            print(f"sun vector: {sunMeas}\n")
+            print(f"sun vector: {magMeas}\n")
+            print(f"sun vector: {gyrMeas}\n\n")       
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
             Q_k = Q_k1
             numSamples += 1
+
+            # DEBUG
+            print(f"state: {Q_k1}\n\n")
 
             # Write to next row of csv file
             if SAVE:
@@ -182,14 +190,21 @@ class AD_ekf:
         return gyrMeas
 
 
-    # Takes in the measured sun vector as [+X, -X, +Y, -Y, +Z]
+    # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
     def calcSunVec(self, sunMeas):
-        sunMeas[1] = -sunMeas[1]
-        sunMeas[3] = -sunMeas[3]
+        sunMeas[0] = -sunMeas[0]
+        sunMeas[4] = -sunMeas[4]
 
-        sunX = max(sunMeas[0], sunMeas[1])
-        sunY = max(sunMeas[2], sunMeas[3])
-        sunZ = sunMeas[4]
+        # DEBUG: PRINT
+        print(f"+X: {sunMeas[2]}\n")
+        print(f"-X: {sunMeas[0]}\n")
+        print(f"+Y: {sunMeas[1]}\n")
+        print(f"-Y: {sunMeas[4]}\n")
+        print(f"+Z: {sunMeas[3]}\n\n")
+
+        sunX = max(abs(sunMeas[0]), sunMeas[2])
+        sunY = max(sunMeas[1], abs(sunMeas[4]))
+        sunZ = sunMeas[3]
 
         sun_vec = np.array(sunX, sunY, sunZ)
         sun_vec = sun_vec / np.linalg.norm(sun_vec)
