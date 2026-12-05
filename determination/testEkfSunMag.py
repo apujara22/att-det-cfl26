@@ -47,7 +47,7 @@ class AD_ekf:
         self.h = None
         self.s = None
 
-        self.q0 = np.array([1, 2, 3, 4])
+        self.q0 = np.array([0.6, 0.8, 0, 0])
 
         self.DCMs = None
 
