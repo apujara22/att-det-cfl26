@@ -216,7 +216,7 @@ class AD_ekf:
         szBytes = sys.getsizeof(data)
         print(f"Received data from: {addr} with size: {szBytes}\n")
 
-        accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!9f', data)     # TODO: add gps lat, lon, alt to this
+        accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX= struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this
 
         # data = int(data.decode('utf-8'))
 
