@@ -22,6 +22,9 @@ import sys
 
 from AD7998_instructor import AD7998
 
+import socket
+import struct
+
 
 # Test the filter with actual data
 
@@ -33,7 +36,7 @@ class AD_ekf:
         self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
 
         # for data collection (USER INPUTS)
-        self.rate = 10                                 # [Hz]
+        self.rate = 0.2                                 # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
 
@@ -119,12 +122,25 @@ class AD_ekf:
             # Collect measurements
             sunMeas = self.collectSunMeas()
             magMeas = self.collectMagMeas()
-            gyrMeas = self.collectGyrMeas()     
+            gyrMeas = self.collectGyrMeas()
 
-            # DEBUG: PRINT MEASUREMENTS
-            print(f"sun vector: {sunMeas}")
-            print(f"mag vector: {magMeas}")
-            print(f"gyro x y z: {gyrMeas}\n")       
+            # Collect Position from GPS
+            # LISTEN_IP = "127.0.0.1"
+            # LISTEN_PORT = 5005
+            # sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            # sock.bind((LISTEN_IP, LISTEN_PORT))
+
+            # print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
+            # data, addr = sock.recvfrom(1024)
+            # received_number = int(data.decode("utf-8"))
+
+            # print(f"Received number {received_number} from {addr}")
+            # sock.close()
+
+            # # DEBUG: PRINT MEASUREMENTS
+            # print(f"sun vector: {sunMeas}")
+            # print(f"mag vector: {magMeas}")
+            # print(f"gyro x y z: {gyrMeas}\n")       
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
@@ -143,6 +159,24 @@ class AD_ekf:
                     numSamples = 0
                 with open(fileName, 'a') as f:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
+
+            # Send data to FSW
+            TARGET_IP = "192.168.0.237"
+            TARGET_PORT = 0
+            ADCS_UUID = 1
+
+            number_to_send = struct.pack('>I', ADCS_UUID) + np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4').tobytes()
+
+            # Create a UDP socket
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+            # Convert the number to string, then encode to bytes, and send
+            #message = str(number_to_send).encode("utf-8")
+            message = number_to_send
+            sock.sendto(message, (TARGET_IP, TARGET_PORT))
+
+            print(f"Sent: {number_to_send}")
+            sock.close()
 
             # Wait until it's time to sample again
             curTime = time.time()
