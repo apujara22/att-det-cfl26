@@ -206,7 +206,7 @@ class AD_ekf:
 
     # collect mag and gyro measurements from FSW
     def receiveMagGyroMeas(self):
-        LISTEN_IP = "192.168.0.237"
+        LISTEN_IP = "127.0.0.1"
         LISTEN_PORT = 50010
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind((LISTEN_IP, LISTEN_PORT))
