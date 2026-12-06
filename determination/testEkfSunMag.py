@@ -156,8 +156,7 @@ class AD_ekf:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
             if (~self.testMode):
-                input = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
-                self.sendDataToFSW(input)
+                self.sendDataToFSW(np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4'))
 
             # Wait until it's time to sample again
             curTime = time.time()
