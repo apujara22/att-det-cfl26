@@ -36,15 +36,12 @@ class AD_ekf:
         """
         self.testMode = 0
 
-        # for sensors
-        if (self.testMode):
-            self.pni_object = pni_rm3100.PniRm3100()
-            self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
-
         # for data collection (USER INPUTS)
         self.rate = 0.2                                 # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
+        self.q0 = np.array([0.6, 0.8, 0, 0])
+        self.saveRes = True
 
         # for sample data generation
         self.num_samples = 100
@@ -56,15 +53,20 @@ class AD_ekf:
         self.h = None
         self.s = None
 
-        self.q0 = np.array([0.6, 0.8, 0, 0])
-
         self.DCMs = None
 
 
     def configureSensors(self):
+        # Configure photodiodes
+        AD7998_ADDR = 0x20
         if (self.testMode):
-            # Configure magnetometer
+            AD7998_ADDR = 0x23
+        self.adc_object = AD7998(AD7998_ADDR)
 
+        if (self.testMode):
+            """Configure Magnetometer"""
+            self.pni_object = pni_rm3100.PniRm3100()
+            self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
             self.pni_object.print_status_statements = True
 
             # Assign PNI Device Address
@@ -84,15 +86,7 @@ class AD_ekf:
             # Take the settings we've assigned and write them their respective registers on the Magnetometer 
             smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
 
-        # Configure photodiodes
-        AD7998_ADDR = 0x20
-        if (self.testMode):
-            AD7998_ADDR = 0x23
-        
-        self.adc_object = AD7998(AD7998_ADDR)
-
-        if (self.testMode):
-            # Configure IMU
+            """Configure IMU"""
             self.IMU = qwiic_icm20948.QwiicIcm20948()
             self.IMU.begin()
             self.IMU.setFullScaleRangeGyro(0b00)
@@ -100,8 +94,6 @@ class AD_ekf:
 
 
     def estimationLoop(self):
-        SAVE = True
-
         # initialize filter
         ekf = EKF_SunMag(mag_ref=self.h, noises=self.processNoise, frame='ENU', frequency=1)
         Q_k = self.q0
@@ -117,7 +109,7 @@ class AD_ekf:
         os.makedirs(directory, exist_ok=True)
 
         header = "unixTime,q0,q1,q2,q3,sunX,sunY,sunZ\n"
-        if SAVE:
+        if self.saveRes:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
                 f.write(header)
@@ -140,57 +132,9 @@ class AD_ekf:
                 magMeas = self.collectMagMeas()
                 gyrMeas = self.collectGyrMeas()
             else:
-                # collect measurements from FSW
-                LISTEN_IP = "192.168.0.237"
-                LISTEN_PORT = 50010
-                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                sock.bind((LISTEN_IP, LISTEN_PORT))
-    
-                print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
-                data, addr = sock.recvfrom(1024)
-                gyrZ = int(data & 0xFFFFFFFF)
-                data = data >> 32
+                magMeas, gyrMeas = self.collectMagGyrFLIGHT()
 
-                gyrY = int(data & 0xFFFFFFFF)
-                data = data >> 32
-
-                gyrX = int(data & 0xFFFFFFFF)
-                data = data >> 32
-
-                magZ = int(data & 0xFFFFFFFF)
-                data = data >> 32
-
-                magY = int(data & 0xFFFFFFFF)
-                data = data >> 32
-
-                magX = int(data & 0xFFFFFFFF)
-                data = data >> 32
-
-                magMeas = np.array([magX, magY, magZ])
-                gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
-
-                print(f"Received data from: {addr}")
-                print(f"mag: [{magX}, {magY}, {magZ}]")
-                print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
-                sock.close()
-
-            # Collect Position from GPS
-            # LISTEN_IP = "127.0.0.1"
-            # LISTEN_PORT = 5005
-            # sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            # sock.bind((LISTEN_IP, LISTEN_PORT))
-
-            # print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
-            # data, addr = sock.recvfrom(1024)
-            # received_number = int(data.decode("utf-8"))
-
-            # print(f"Received number {received_number} from {addr}")
-            # sock.close()
-
-            # # DEBUG: PRINT MEASUREMENTS
-            # print(f"sun vector: {sunMeas}")
-            # print(f"mag vector: {magMeas}")
-            # print(f"gyro x y z: {gyrMeas}\n")       
+                
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
@@ -201,7 +145,7 @@ class AD_ekf:
             print(f"state: {Q_k1}\n")
 
             # Write to next row of csv file
-            if SAVE:
+            if self.saveRes:
                 if numSamples > (self.fileRegen * self.rate):
                     fileName = os.path.join(directory, str(time.time())+".csv")
                     with open(fileName, 'a') as f:
@@ -273,6 +217,49 @@ class AD_ekf:
         gyrMeas = np.array([self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw]) / self.gyroSensitivityScale
 
         return gyrMeas
+
+
+    # collect mag and gyro measurements from FSW
+    def collectMagGyrFLIGHT(self):
+        LISTEN_IP = "192.168.0.237"
+        LISTEN_PORT = 50010
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind((LISTEN_IP, LISTEN_PORT))
+
+        print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
+        data, addr = sock.recvfrom(1024)
+
+        gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!6f', data)     # TODO: add gps lat, lon, alt to this
+
+        # data = int(data.decode('utf-8'))
+
+        # gyrZ = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        # gyrY = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        # gyrX = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        # magZ = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        # magY = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        # magX = int(data & 0xFFFFFFFF)
+        # data = data >> 32
+
+        magMeas = np.array([magX, magY, magZ])
+        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+
+        print(f"Received data from: {addr}")
+        print(f"mag: [{magX}, {magY}, {magZ}]")
+        print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
+        sock.close()
+
+        return magMeas, gyrMeas
 
 
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
