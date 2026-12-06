@@ -91,11 +91,12 @@ class AD_ekf:
         
         self.adc_object = AD7998(AD7998_ADDR)
 
-        # Configure IMU
-        self.IMU = qwiic_icm20948.QwiicIcm20948()
-        self.IMU.begin()
-        self.IMU.setFullScaleRangeGyro(0b00)
-        self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
+        if (self.testMode):
+            # Configure IMU
+            self.IMU = qwiic_icm20948.QwiicIcm20948()
+            self.IMU.begin()
+            self.IMU.setFullScaleRangeGyro(0b00)
+            self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
 
 
     def estimationLoop(self):
