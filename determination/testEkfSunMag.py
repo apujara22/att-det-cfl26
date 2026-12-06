@@ -132,28 +132,28 @@ class AD_ekf:
             else:
                 magMeas, gyrMeas = self.receiveDataFromFSW()
 
-            # Perform estimation!
-            Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
-            Q_k = Q_k1
-            numSamples += 1
+            # # Perform estimation!
+            # Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
+            # Q_k = Q_k1
+            # numSamples += 1
 
-            # DEBUG
-            print(f"state: {Q_k1}\n")
+            # # DEBUG
+            # print(f"state: {Q_k1}\n")
 
-            # Write to next row of csv file
-            if self.saveRes:
-                if numSamples > (self.fileRegen * self.rate):
-                    fileName = os.path.join(directory, str(time.time())+".csv")
-                    with open(fileName, 'a') as f:
-                        f.write(header)
-                    numSamples = 0
-                with open(fileName, 'a') as f:
-                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
+            # # Write to next row of csv file
+            # if self.saveRes:
+            #     if numSamples > (self.fileRegen * self.rate):
+            #         fileName = os.path.join(directory, str(time.time())+".csv")
+            #         with open(fileName, 'a') as f:
+            #             f.write(header)
+            #         numSamples = 0
+            #     with open(fileName, 'a') as f:
+            #         f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
-            # Transmit data to FSW
-            if (not self.testMode):
-                dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
-                self.transmitDataToFSW(dataToSend)
+            # # Transmit data to FSW
+            # if (not self.testMode):
+            #     dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
+            #     self.transmitDataToFSW(dataToSend)
 
             # Wait until it's time to sample again
             curTime = time.time()
