@@ -90,7 +90,9 @@ class AD_ekf:
             self.IMU = qwiic_icm20948.QwiicIcm20948()
             self.IMU.begin()
             self.IMU.setFullScaleRangeGyro(0b00)
-            self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
+
+        self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
+            
 
 
     def estimationLoop(self):
