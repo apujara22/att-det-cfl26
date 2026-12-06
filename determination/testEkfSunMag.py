@@ -151,7 +151,7 @@ class AD_ekf:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
             # Transmit data to FSW
-            if (~self.testMode):
+            if (not self.testMode):
                 dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
                 self.transmitDataToFSW(dataToSend)
 
@@ -214,6 +214,7 @@ class AD_ekf:
         self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
         smbus_pni_rm3100.write_poll(self.i2cbus, self.pni_object)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
+        print(f"mag: {xNorth}, {yEast}, {zDown}")
         magX = xNorth
         magY = yEast
         magZ = zDown
