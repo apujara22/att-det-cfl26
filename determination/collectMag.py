@@ -99,7 +99,6 @@ class AD_ekf:
 
             # Collect measurements
 
-            sunMeas = self.collectSunMeas()
             if (self.testMode):
                 # collect measurements directly
                 magMeas = self.collectMagGyroMeas()
