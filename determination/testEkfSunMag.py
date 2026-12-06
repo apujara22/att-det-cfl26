@@ -172,7 +172,7 @@ class AD_ekf:
 
             # Send data to FSW
             TARGET_IP = "192.168.0.237"
-            TARGET_PORT = 0
+            TARGET_PORT = 50005
             ADCS_UUID = 1
 
             number_to_send = struct.pack('>I', ADCS_UUID) + np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4').tobytes()
