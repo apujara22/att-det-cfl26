@@ -132,9 +132,7 @@ class AD_ekf:
                 magMeas = self.collectMagMeas()
                 gyrMeas = self.collectGyrMeas()
             else:
-                magMeas, gyrMeas = self.collectMagGyrFLIGHT()
-
-                
+                magMeas, gyrMeas = self.receiveMagGyroMeas()
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
@@ -143,6 +141,7 @@ class AD_ekf:
 
             # DEBUG
             print(f"state: {Q_k1}\n")
+
 
             # Write to next row of csv file
             if self.saveRes:
@@ -154,23 +153,9 @@ class AD_ekf:
                 with open(fileName, 'a') as f:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
-            # Send data to FSW
-            TARGET_IP = "192.168.0.237"
-            TARGET_PORT = 50005
-            ADCS_UUID = 1
-
-            number_to_send = struct.pack('>I', ADCS_UUID) + np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4').tobytes()
-
-            # Create a UDP socket
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-
-            # Convert the number to string, then encode to bytes, and send
-            #message = str(number_to_send).encode("utf-8")
-            message = number_to_send
-            sock.sendto(message, (TARGET_IP, TARGET_PORT))
-
-            print(f"Sent: {number_to_send}")
-            sock.close()
+            if (~self.testMode):
+                input = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
+                self.sendDataToFSW(input)
 
             # Wait until it's time to sample again
             curTime = time.time()
@@ -220,7 +205,7 @@ class AD_ekf:
 
 
     # collect mag and gyro measurements from FSW
-    def collectMagGyrFLIGHT(self):
+    def receiveMagGyroMeas(self):
         LISTEN_IP = "192.168.0.237"
         LISTEN_PORT = 50010
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -228,6 +213,7 @@ class AD_ekf:
 
         print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
         data, addr = sock.recvfrom(1024)
+        print(f"Received data from: {addr}")
 
         gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!6f', data)     # TODO: add gps lat, lon, alt to this
 
@@ -254,12 +240,30 @@ class AD_ekf:
         magMeas = np.array([magX, magY, magZ])
         gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
 
-        print(f"Received data from: {addr}")
         print(f"mag: [{magX}, {magY}, {magZ}]")
         print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
         sock.close()
 
         return magMeas, gyrMeas
+
+
+    def sendDataToFSW(input):
+        TARGET_IP = "192.168.0.237"
+        TARGET_PORT = 50005
+        ADCS_UUID = 1
+
+        number_to_send = struct.pack('>I', ADCS_UUID) + input.tobytes()
+
+        # Create a UDP socket
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+        # Convert the number to string, then encode to bytes, and send
+        #message = str(number_to_send).encode("utf-8")
+        message = number_to_send
+        sock.sendto(message, (TARGET_IP, TARGET_PORT))
+
+        print(f"Sent data to {TARGET_IP}: {number_to_send}")
+        sock.close()
 
 
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
