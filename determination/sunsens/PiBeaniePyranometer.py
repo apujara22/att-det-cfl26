@@ -5,7 +5,7 @@
 
 import time
 
-from AD7998_instructor import AD7998
+from AD7998_driver import AD7998
 
 PYRO_CAL_CONST = 66.18/1000 # units = µA / (W/m^2)
 PYRO_GAIN = 0.025
