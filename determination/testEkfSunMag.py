@@ -74,10 +74,10 @@ class AD_ekf:
                 self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
 
             # Assign CCR, TMRC, CMM, POLL
-            self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-                                    y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-                                    z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
-            self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
+            # self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+            #                         y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+            #                         z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
+            #self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
             self.pni_object.assign_cmm_byte(cmm_start=False)
             self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
