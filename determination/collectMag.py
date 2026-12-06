@@ -37,7 +37,7 @@ class AD_ekf:
         self.testMode = 1
 
         # for data collection (USER INPUTS)
-        self.rate = 0.2                                 # [Hz]
+        self.rate = 2                                 # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
         self.q0 = np.array([0.6, 0.8, 0, 0])
