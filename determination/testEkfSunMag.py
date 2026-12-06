@@ -20,7 +20,7 @@ import smbus2
 import qwiic_icm20948
 import sys
 
-from AD7998_instructor import AD7998
+from AD7998_driver import AD7998
 
 import socket
 import struct
@@ -34,7 +34,7 @@ class AD_ekf:
         """
         MOST IMPORTANT SETTING: select mode. set to 1 for test
         """
-        self.testMode = 0
+        self.testMode = 1
 
         # for data collection (USER INPUTS)
         self.rate = 0.2                                 # [Hz]
@@ -55,8 +55,6 @@ class AD_ekf:
 
         self.DCMs = None
 
-
-    def configureSensors(self):
         # Configure photodiodes
         AD7998_ADDR = 0x20
         if (self.testMode):
@@ -94,7 +92,6 @@ class AD_ekf:
         self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
             
 
-
     def estimationLoop(self):
         # initialize filter
         ekf = EKF_SunMag(mag_ref=self.h, noises=self.processNoise, frame='ENU', frequency=1)
@@ -131,10 +128,9 @@ class AD_ekf:
             sunMeas = self.collectSunMeas()
             if (self.testMode):
                 # collect measurements directly
-                magMeas = self.collectMagMeas()
-                gyrMeas = self.collectGyrMeas()
+                magMeas, gyrMeas = self.collectMagGyroMeas()
             else:
-                magMeas, gyrMeas = self.receiveMagGyroMeas()
+                magMeas, gyrMeas = self.receiveDataFromFSW()
 
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
@@ -143,7 +139,6 @@ class AD_ekf:
 
             # DEBUG
             print(f"state: {Q_k1}\n")
-
 
             # Write to next row of csv file
             if self.saveRes:
@@ -155,25 +150,10 @@ class AD_ekf:
                 with open(fileName, 'a') as f:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
+            # Transmit data to FSW
             if (~self.testMode):
-                #self.sendDataToFSW(np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4'))
-                TARGET_IP = "192.168.0.237"
-                TARGET_PORT = 50005
-                ADCS_UUID = 1
-        
-                number_to_send = struct.pack('>I', ADCS_UUID) + np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4').tobytes()
-        
-                # Create a UDP socket
-                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        
-                # Convert the number to string, then encode to bytes, and send
-                #message = str(number_to_send).encode("utf-8")
-                message = number_to_send
-                sock.sendto(message, (TARGET_IP, TARGET_PORT))
-        
-                print(f"Sent data to {TARGET_IP}: {number_to_send}")
-                sock.close()
-
+                dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
+                self.transmitDataToFSW(dataToSend)
 
             # Wait until it's time to sample again
             curTime = time.time()
@@ -184,7 +164,8 @@ class AD_ekf:
             if (diffTime) < 0:
                 time.sleep(-diffTime)
 
-            
+
+    # Collect photodiode measurements from PhotoUnos  
     def collectSunMeas(self):
         ADC_CH2 = 2
         ADC_CH3 = 3
@@ -203,87 +184,6 @@ class AD_ekf:
         sunMeas = self.calcSunVec(sunVolts)
 
         return sunMeas
-
-
-    def collectMagMeas(self):
-        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-        smbus_pni_rm3100.write_poll(self.i2cbus, self.pni_object)
-        x_mag_val, y_mag_val, z_mag_val = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
-
-        magMeas = np.array([x_mag_val, y_mag_val, z_mag_val])
-
-        return magMeas
-
-
-    def collectGyrMeas(self):
-        self.IMU.getAgmt()
-        gyrMeas = np.array([self.IMU.gxRaw, self.IMU.gyRaw, self.IMU.gzRaw]) / self.gyroSensitivityScale
-
-        return gyrMeas
-
-
-    # collect mag and gyro measurements from FSW
-    def receiveMagGyroMeas(self):
-        LISTEN_IP = "127.0.0.1"
-        LISTEN_PORT = 50010
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.bind((LISTEN_IP, LISTEN_PORT))
-
-        print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
-        data, addr = sock.recvfrom(1024)
-        szBytes = sys.getsizeof(data)
-        print(f"Received data from: {addr} with size: {szBytes}\n")
-
-        accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX= struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this
-
-        # data = int(data.decode('utf-8'))
-
-        # gyrZ = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        # gyrY = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        # gyrX = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        # magZ = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        # magY = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        # magX = int(data & 0xFFFFFFFF)
-        # data = data >> 32
-
-        magMeas = np.array([magX, magY, magZ])
-        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
-
-        print(f"mag: [{magX}, {magY}, {magZ}]")
-        print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
-        print(f"gryo: [{accelX}, {accelY}, {accelZ}]\n")        
-        sock.close()
-
-        return magMeas, gyrMeas
-
-
-    def sendDataToFSW(input):
-        TARGET_IP = "192.168.0.237"
-        TARGET_PORT = 50005
-        ADCS_UUID = 1
-
-        number_to_send = struct.pack('>I', ADCS_UUID) + input.tobytes()
-
-        # Create a UDP socket
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-
-        # Convert the number to string, then encode to bytes, and send
-        #message = str(number_to_send).encode("utf-8")
-        message = number_to_send
-        sock.sendto(message, (TARGET_IP, TARGET_PORT))
-
-        print(f"Sent data to {TARGET_IP}: {number_to_send}")
-        sock.close()
 
 
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
@@ -308,77 +208,66 @@ class AD_ekf:
         return sun_vec
 
 
-    def generateSampleData(self):
+    # Collect mag and gyro measurements from sensors
+    def collectMagGyroMeas(self):
+        # Collect mag measurement
+        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+        smbus_pni_rm3100.write_poll(self.i2cbus, self.pni_object)
+        xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
+        magX = xNorth
+        magY = yEast
+        magZ = zDown
 
-        rng = np.random.default_rng
+        magMeas = np.array([magX, magY, magZ])
 
-        theta = np.linspace(0.01, 4*np.pi-0.01, self.num_samples)
+        # Collect gyro measurement
+        self.IMU.getAgmt()
+        gyrX = self.IMU.gyRaw
+        gyrY = self.IMU.gzRaw
+        gyrZ = self.IMU.gxRaw
+        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
 
-        # mag field data
-        magX = 10 * np.cos(theta)
-        magY = 10 * np.sin(theta)
-        magZ = np.zeros(np.size(magX))
+        return magMeas, gyrMeas
 
-        magXmeas = np.random.normal(loc=magX, scale=1, size=np.size(magX))
-        magYmeas = np.random.normal(loc=magY, scale=1, size=np.size(magY))
-        magZmeas = np.random.normal(loc=magZ, scale=0.5, size=np.size(magZ))
-        magMeas = np.column_stack((magXmeas, magYmeas, magZmeas))
 
-        self.magTrue = np.array([1, 0, 0])
+    # Receive mag and gyro measurements from FSW
+    def receiveDataFromFSW(self):
+        LISTEN_IP = "127.0.0.1"
+        LISTEN_PORT = 50010
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind((LISTEN_IP, LISTEN_PORT))
 
-        # sun vector data
-        thetaSun = theta + np.pi/2
-        sunX = 10 * np.cos(thetaSun)
-        sunY = 10 * np.sin(thetaSun)
-        sunZ = np.zeros(np.size(sunX))
+        print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
+        data, addr = sock.recvfrom(1024)
+        print(f"Received data from: {addr}\n")
+        sock.close()
 
-        sunXmeas = np.random.normal(loc=sunX, scale=1, size=np.size(sunX))
-        sunYmeas = np.random.normal(loc=sunY, scale=1, size=np.size(sunY))
-        sunZmeas = np.random.normal(loc=sunZ, scale=0.5, size=np.size(sunZ))
-        sunMeas = np.column_stack((sunXmeas, sunYmeas, sunZmeas))
+        accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ= struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this and change to be 12 floats and 48 bytes
+
+        magMeas = np.array([magX, magY, magZ])
+        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+
+        # DEBUG
+        # print(f"mag: [{magX}, {magY}, {magZ}]")
+        # print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
+        # print(f"gryo: [{accelX}, {accelY}, {accelZ}]\n")        
         
-        self.sunTrue = np.array([0, 1, 0])
+        return magMeas, gyrMeas
 
-        # IMU data: assume each increment in theta happens over 1 sec
-        gyrZ = np.zeros(np.size(theta)) * (theta[2] - theta[1])
-        gyrZ = np.random.normal(loc=gyrZ, scale=0.1, size=np.size(gyrZ))
+    # Transmit current state and measured sun vector to FSW
+    def transmitDataToFSW(self, data):
+        TARGET_IP = "192.168.0.237"
+        TARGET_PORT = 50005
+        ADCS_UUID = 1
 
-        gyrX = np.zeros(np.size(theta))
-        gyrX = np.random.normal(loc=gyrX, scale=0.01, size=np.size(gyrX))
+        packet = struct.pack('>I', ADCS_UUID) + data.tobytes()
 
-        gyrY = np.zeros(np.size(theta))
-        gyrY = np.random.normal(loc=gyrY, scale=0.01, size=np.size(gyrY))
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.sendto(packet, (TARGET_IP, TARGET_PORT))
 
-        self.gyrMeas = np.column_stack((gyrX, gyrY, gyrZ))
-
-        # Modify vectors
-        h = self.magTrue
-        self.h = h / np.linalg.norm(h)
-
-        s = self.sunTrue
-        self.s = s / np.linalg.norm(s)
-
-        self.magMeas = magMeas / np.linalg.norm(magMeas, axis=1, keepdims=True)
-        self.sunMeas = sunMeas / np.linalg.norm(sunMeas, axis=1, keepdims=True)
-
-        # print(f"measured mag: {magMeas}")
-        # print(f"measured sun: {sunMeas}")
-
-        # Initial attitude estimate
-        triad = ahrs.filters.TRIAD(w1=self.magMeas[0], w2=self.sunMeas[0], v1=self.h, v2=self.s)
-        print(f"results: \n{triad.A}")
-
-        # a = np.cross( np.cross(sunMeas[1], magMeas[1]), sunMeas[1] )
-        # b = np.cross(sunMeas[1], magMeas[1])
-        # c = sunMeas[1]
-        # C = np.column_stack((a, b, c))
-        # print(C)
-
-        DCM0 = DCM(triad.A)
-        self.q0 = DCM0.to_q()
-
-        print("made quaternion\n")
-        
+        print(f"Sent data to {TARGET_IP}: {packet}")
+        sock.close()
+    
 
     def plot2d(self, DCMs, magTrue, true1):
 
@@ -564,7 +453,6 @@ class AD_ekf:
         #plt.close()
 
     def main(self):
-        self.configureSensors()
         self.estimationLoop()
         # plot2d(Q, magTrue, self.q0)
         self.plot()
