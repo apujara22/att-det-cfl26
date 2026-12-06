@@ -156,7 +156,24 @@ class AD_ekf:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
 
             if (~self.testMode):
-                self.sendDataToFSW(np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4'))
+                #self.sendDataToFSW(np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4'))
+                TARGET_IP = "192.168.0.237"
+                TARGET_PORT = 50005
+                ADCS_UUID = 1
+        
+                number_to_send = struct.pack('>I', ADCS_UUID) + input.tobytes()
+        
+                # Create a UDP socket
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        
+                # Convert the number to string, then encode to bytes, and send
+                #message = str(number_to_send).encode("utf-8")
+                message = number_to_send
+                sock.sendto(message, (TARGET_IP, TARGET_PORT))
+        
+                print(f"Sent data to {TARGET_IP}: {number_to_send}")
+                sock.close()
+
 
             # Wait until it's time to sample again
             curTime = time.time()
