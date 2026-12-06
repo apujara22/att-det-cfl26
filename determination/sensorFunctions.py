@@ -7,7 +7,7 @@ from AD7998_instructor import AD7998
 
 def collect(rate):
 
-    AD7998_ADDR = 0x23
+    AD7998_ADDR = 0x20
     ADC = AD7998(AD7998_ADDR)
 
     print("Recording data for channels 2-6:")
