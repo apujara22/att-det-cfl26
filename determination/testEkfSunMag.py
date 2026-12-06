@@ -37,8 +37,9 @@ class AD_ekf:
         self.testMode = 0
 
         # for sensors
-        self.pni_object = pni_rm3100.PniRm3100()
-        self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
+        if (self.testMode):
+            self.pni_object = pni_rm3100.PniRm3100()
+            self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
 
         # for data collection (USER INPUTS)
         self.rate = 0.2                                 # [Hz]
@@ -61,26 +62,27 @@ class AD_ekf:
 
 
     def configureSensors(self):
-        # Configure magnetometer
-
-        self.pni_object.print_status_statements = True
-
-        # Assign PNI Device Address
-        # Default is I2C_ADDR_LL (0x20)
-        self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LH)
         if (self.testMode):
-            self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
+            # Configure magnetometer
 
-        # Assign CCR, TMRC, CMM, POLL
-        self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-                                y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-                                z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
-        self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
-        self.pni_object.assign_cmm_byte(cmm_start=False)
-        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+            self.pni_object.print_status_statements = True
 
-        # Take the settings we've assigned and write them their respective registers on the Magnetometer 
-        smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
+            # Assign PNI Device Address
+            # Default is I2C_ADDR_LL (0x20)
+            self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LH)
+            if (self.testMode):
+                self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
+
+            # Assign CCR, TMRC, CMM, POLL
+            self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+                                    y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+                                    z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
+            self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
+            self.pni_object.assign_cmm_byte(cmm_start=False)
+            self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+
+            # Take the settings we've assigned and write them their respective registers on the Magnetometer 
+            smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
 
         # Configure photodiodes
         AD7998_ADDR = 0x20
@@ -130,9 +132,46 @@ class AD_ekf:
             sampleTime = time.time()
 
             # Collect measurements
+
             sunMeas = self.collectSunMeas()
-            magMeas = self.collectMagMeas()
-            gyrMeas = self.collectGyrMeas()
+            if (self.testMode):
+                # collect measurements directly
+                magMeas = self.collectMagMeas()
+                gyrMeas = self.collectGyrMeas()
+            else:
+                # collect measurements from FSW
+                LISTEN_IP = "192.168.0.237"
+                LISTEN_PORT = 50010
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.bind((LISTEN_IP, LISTEN_PORT))
+    
+                print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
+                data, addr = sock.recvfrom(1024)
+                gyrZ = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                gyrY = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                gyrX = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                magZ = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                magY = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                magX = int(data & 0xFFFFFFFF)
+                data = data >> 32
+
+                magMeas = np.array([magX, magY, magZ])
+                gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+
+                print(f"Received data from: {addr}")
+                print(f"mag: [{magX}, {magY}, {magZ}]")
+                print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
+                sock.close()
 
             # Collect Position from GPS
             # LISTEN_IP = "127.0.0.1"
