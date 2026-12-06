@@ -62,7 +62,7 @@ class AD_ekf:
 
         # Assign PNI Device Address
         # Default is I2C_ADDR_LL (0x20)
-        self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LH)
+        self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
 
         # Assign CCR, TMRC, CMM, POLL
         self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
