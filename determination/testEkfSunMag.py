@@ -215,7 +215,7 @@ class AD_ekf:
         data, addr = sock.recvfrom(1024)
         print(f"Received data from: {addr}")
 
-        uid, accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!10f', data)     # TODO: add gps lat, lon, alt to this
+        accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!9f', data)     # TODO: add gps lat, lon, alt to this
 
         # data = int(data.decode('utf-8'))
 
