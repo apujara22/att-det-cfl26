@@ -31,6 +31,11 @@ import struct
 class AD_ekf:
 
     def __init__(self):
+        """
+        MOST IMPORTANT SETTING: select mode. set to 1 for test
+        """
+        self.testMode = 0
+
         # for sensors
         self.pni_object = pni_rm3100.PniRm3100()
         self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
@@ -76,7 +81,10 @@ class AD_ekf:
         smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
 
         # Configure photodiodes
-        AD7998_ADDR = 0x23
+        AD7998_ADDR = 0x20
+        if (self.testMode):
+            AD7998_ADDR = 0x23
+        
         self.adc_object = AD7998(AD7998_ADDR)
 
         # Configure IMU
