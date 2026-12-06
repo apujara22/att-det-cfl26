@@ -213,7 +213,8 @@ class AD_ekf:
 
         print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
         data, addr = sock.recvfrom(1024)
-        print(f"Received data from: {addr}")
+        szBytes = sys.getsizeof(data)
+        print(f"Received data from: {addr} with size: {szBytes}\n")
 
         accelX, accelY, accelZ, gyrZ, gyrY, gyrX, magZ, magY, magX = struct.unpack('!9f', data)     # TODO: add gps lat, lon, alt to this
 
