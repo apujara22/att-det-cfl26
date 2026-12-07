@@ -17,7 +17,7 @@ def execute_self_test():
     pni_object.print_status_statements = True
 
     # Set PNI Device Address
-    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_HH)
+    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
 
     # Select which Axes we'd like to test during the Built-In Self Test (BIST)
     pni_object.assign_poll_byte(poll_x = True, poll_y = True, poll_z = True)
@@ -56,7 +56,8 @@ def collect_single_measurement():
     # Collect mag measurement
     while (True):
         pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-        smbus_pni_rm3100.write_poll(i2cbus, pni_object)
+        pni_object.assign_cmm_byte(cmm_start=False)
+        smbus_pni_rm3100.write_config(i2cbus, pni_object)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
         print(f"mag: {xNorth}, {yEast}, {zDown}")
         magX = xNorth
