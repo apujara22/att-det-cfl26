@@ -194,9 +194,9 @@ class AD_ekf:
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
     def calcSunVec(self, sunMeas):
         plusX = sunMeas[2]
-        minusX = sunMeas[0]
+        minusX = -sunMeas[0]
         plusY = sunMeas[1]
-        minusY = sunMeas[4]
+        minusY = -sunMeas[4]
         plusZ = sunMeas[3]
 
         # DEBUG: PRINT
