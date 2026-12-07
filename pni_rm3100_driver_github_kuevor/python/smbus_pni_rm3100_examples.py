@@ -160,8 +160,8 @@ def execute_continuous_measurements(num_measurements = 20, dt_seconds = 0.2):
 # This is the code that will execute when you type "python3 smbus_pni_rm3100_examples" in the terminal
 # Please only um-comment one of these at a time.
 if __name__=="__main__":
-    #execute_continuous_measurements()   # Read data form RM3100 in continuous mode
+    execute_continuous_measurements()   # Read data form RM3100 in continuous mode
     #collect_single_measurement()
-     execute_self_test()               # Perform a BIST (built-in self test) on the RM3100
+    # execute_self_test()               # Perform a BIST (built-in self test) on the RM3100
     
 
