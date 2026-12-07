@@ -47,7 +47,7 @@ def collect_single_measurement():
     #                         y_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
     #                         z_ccr_in = pni_object.CcrRegister.CCR_DEFAULT)
     #pni_object.assign_tmrc(pni_object.TmrcRegister.TMRC_37HZ)
-    pni_object.assign_cmm_byte(cmm_start=False)
+    pni_object.assign_cmm_byte(cmx=False, cmy=False, cmz=False, drdm=False, cmm_start=False)
     pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
     # Take the settings we've assigned and write them their respective registers on the Magnetometer 
