@@ -61,7 +61,7 @@ def execute_continuous_measurements(num_measurements = 20, dt_seconds = 0.2):
 
     # Assign PNI Device Address
     # Default is I2C_ADDR_LL (0x20)
-    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_HH)
+    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
 
     # Assign CCR Values
     # Here, we set X, Y, and Z CCR values to the default value of 0x00C8 = 200
