@@ -1,4 +1,7 @@
 import numpy as np
+import matplotlib
+matplotlib.use("QtAgg")
+
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from ahrs import DCM
@@ -8,6 +11,8 @@ from ahrs import Quaternion
 class AttitudePlotter:
 
     def __init__(self):
+        print(matplotlib.get_backend())
+        
         plt.ion()
 
         self.fig = plt.figure(figsize=(8, 8))

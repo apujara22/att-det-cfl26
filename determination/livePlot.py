@@ -2,7 +2,7 @@ import socket
 import numpy as np
 
 # Import your AttitudePlotter class here
-import AttitudePlotter
+from att_plotter import AttitudePlotter
 
 HOST = "127.0.0.1"
 PORT = 5000

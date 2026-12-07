@@ -27,7 +27,7 @@ import struct
 
 from pygeomag import GeoMag, calculate_decimal_year
 
-import AttitudePlotter
+from att_plotter import AttitudePlotter
 
 
 # Test the filter with actual data
