@@ -40,13 +40,9 @@ def collect_single_measurement():
 
     # Assign PNI Device Address
     # Default is I2C_ADDR_LL (0x20)
-    #pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
+    pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
 
     # Assign CCR, TMRC, CMM, POLL
-    # pni_object.assign_xyz_ccr(x_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
-    #                         y_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
-    #                         z_ccr_in = pni_object.CcrRegister.CCR_DEFAULT)
-    #pni_object.assign_tmrc(pni_object.TmrcRegister.TMRC_37HZ)
     pni_object.assign_cmm_byte(cmx=False, cmy=False, cmz=False, drdm=False, cmm_start=False)
     pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
