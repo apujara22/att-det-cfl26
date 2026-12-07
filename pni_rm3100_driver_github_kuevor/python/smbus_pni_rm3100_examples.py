@@ -52,9 +52,12 @@ def collect_single_measurement():
     # Collect mag measurement
     while (True):
         pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-        pni_object.assign_cmm_byte(cmm_start=False)
         smbus_pni_rm3100.write_config(i2cbus, pni_object)
+
+        while not smbus_pni_rm3100.read_status(i2cbus, pni_object):
+            time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
+
         print(f"mag: {xNorth}, {yEast}, {zDown}")
         magX = xNorth
         magY = yEast
