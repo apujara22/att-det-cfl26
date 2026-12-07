@@ -63,6 +63,8 @@ def collect_single_measurement():
         magY = yEast
         magZ = zDown
 
+        time.sleep(1)
+
 
 """
 execute_continuous_measurements
