@@ -193,19 +193,28 @@ class AD_ekf:
 
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
     def calcSunVec(self, sunMeas):
-        sunMeas[0] = -sunMeas[0]
-        sunMeas[4] = -sunMeas[4]
+        plusX = sunMeas[2]
+        minusX = sunMeas[0]
+        plusY = sunMeas[1]
+        minusY = sunMeas[4]
+        plusZ = sunMeas[3]
 
         # DEBUG: PRINT
-        print(f"+X: {sunMeas[2]}")
-        print(f"-X: {sunMeas[0]}")
-        print(f"+Y: {sunMeas[1]}")
-        print(f"-Y: {sunMeas[4]}")
-        print(f"+Z: {sunMeas[3]}")
+        print(f"+X: {plusX}")
+        print(f"-X: {minusX}")
+        print(f"+Y: {plusY}")
+        print(f"-Y: {minusY}")
+        print(f"+Z: {plusZ}")
 
-        sunX = max(abs(sunMeas[0]), sunMeas[2])
-        sunY = max(sunMeas[1], abs(sunMeas[4]))
-        sunZ = sunMeas[3]
+        sunZ = plusZ            # this assumes that the Sun is always above the vehicle
+        if (abs(minusX) > plusX):
+            sunX = minusX
+        else:
+            sunX = plusX
+        if (abs(minusY) > plusY):
+            sunY = minusY
+        else:
+            sunY = plusY
 
         sun_vec = np.array([sunX, sunY, sunZ])
         sun_vec = sun_vec / np.linalg.norm(sun_vec)
