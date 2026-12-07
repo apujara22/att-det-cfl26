@@ -33,9 +33,35 @@ def execute_self_test():
 collect_single_measurement
     Collect a single measurement.
 """
-# def collect_single_measurement():
+def collect_single_measurement():
+    pni_object = pni_rm3100.PniRm3100()
+    i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
+    pni_object.print_status_statements = True
 
+    # Assign PNI Device Address
+    # Default is I2C_ADDR_LL (0x20)
+    #pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
 
+    # Assign CCR, TMRC, CMM, POLL
+    # pni_object.assign_xyz_ccr(x_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
+    #                         y_ccr_in = pni_object.CcrRegister.CCR_DEFAULT, 
+    #                         z_ccr_in = pni_object.CcrRegister.CCR_DEFAULT)
+    #pni_object.assign_tmrc(pni_object.TmrcRegister.TMRC_37HZ)
+    pni_object.assign_cmm_byte(cmm_start=False)
+    pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+
+    # Take the settings we've assigned and write them their respective registers on the Magnetometer 
+    smbus_pni_rm3100.write_config(i2cbus, pni_object)
+
+    # Collect mag measurement
+    while (True):
+        pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+        smbus_pni_rm3100.write_poll(i2cbus, pni_object)
+        xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
+        print(f"mag: {xNorth}, {yEast}, {zDown}")
+        magX = xNorth
+        magY = yEast
+        magZ = zDown
 
 
 """
@@ -132,7 +158,8 @@ def execute_continuous_measurements(num_measurements = 20, dt_seconds = 0.2):
 # This is the code that will execute when you type "python3 smbus_pni_rm3100_examples" in the terminal
 # Please only um-comment one of these at a time.
 if __name__=="__main__":
-    execute_continuous_measurements()   # Read data form RM3100 in continuous mode
+    #execute_continuous_measurements()   # Read data form RM3100 in continuous mode
+    collect_single_measurement()
     # execute_self_test()               # Perform a BIST (built-in self test) on the RM3100
     
 
