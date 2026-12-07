@@ -43,7 +43,7 @@ def collect_single_measurement():
     pni_object.assign_device_addr(pni_object.DeviceAddress.I2C_ADDR_LL)
 
     # Assign CCR, TMRC, CMM, POLL
-    pni_object.assign_cmm_byte(cmx=False, cmy=False, cmz=False, drdm=False, cmm_start=False)
+    pni_object.assign_cmm_byte(cmm_start=False)
     pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
     # Take the settings we've assigned and write them their respective registers on the Magnetometer 
@@ -161,7 +161,7 @@ def execute_continuous_measurements(num_measurements = 20, dt_seconds = 0.2):
 # Please only um-comment one of these at a time.
 if __name__=="__main__":
     #execute_continuous_measurements()   # Read data form RM3100 in continuous mode
-    collect_single_measurement()
-    # execute_self_test()               # Perform a BIST (built-in self test) on the RM3100
+    #collect_single_measurement()
+     execute_self_test()               # Perform a BIST (built-in self test) on the RM3100
     
 
