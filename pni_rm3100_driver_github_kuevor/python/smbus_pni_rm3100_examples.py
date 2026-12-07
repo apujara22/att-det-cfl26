@@ -52,12 +52,12 @@ def collect_single_measurement():
     # Collect mag measurement
     while (True):
         pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
-        print(f"poll byte: {pni_object.poll_byte}")
+        #print(f"poll byte: {pni_object.poll_byte}")
         writeReturn = smbus_pni_rm3100.write_poll(i2cbus, pni_object)
-        print(f"status: {writeReturn}\n")
+        #print(f"status: {writeReturn}\n")
 
         while not smbus_pni_rm3100.read_status(i2cbus, pni_object):
-            print("waiting")
+            #print("waiting")
             time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
 
