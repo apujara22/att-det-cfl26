@@ -1,7 +1,8 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-from ahrs.common.quaternion import q2R
+from ahrs import DCM
+from ahrs import Quaternion
 
 
 class AttitudePlotter:
@@ -71,7 +72,8 @@ class AttitudePlotter:
         q = q / np.linalg.norm(q)
 
         # Convert quaternion [w, x, y, z] to DCM
-        R = q2R(q)
+        q = Quaternion(q)
+        R = q.to_DCM()
 
         # Rotate cube vertices into inertial frame
         rotated_vertices = (R @ self.vertices.T).T
