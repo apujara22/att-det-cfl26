@@ -36,7 +36,7 @@ class AD_ekf:
         """
         MOST IMPORTANT SETTING: select mode. set to 1 for test
         """
-        self.testMode = 1
+        self.testMode = 0
 
         # for data collection (USER INPUTS)
         self.rate = 2                                   # [Hz]
