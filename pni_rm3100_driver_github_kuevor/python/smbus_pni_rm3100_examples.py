@@ -57,6 +57,7 @@ def collect_single_measurement():
         print(f"status: {writeReturn}\n")
 
         while not smbus_pni_rm3100.read_status(i2cbus, pni_object):
+            print("waiting")
             time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(i2cbus, pni_object)
 
