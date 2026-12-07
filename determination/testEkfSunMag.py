@@ -27,8 +27,6 @@ import struct
 
 from pygeomag import GeoMag, calculate_decimal_year
 
-from att_plotter import AttitudePlotter
-
 
 # Test the filter with actual data
 
@@ -97,9 +95,6 @@ class AD_ekf:
             
 
     def estimationLoop(self):
-        conn = self.initiateTCP()
-        plotter = AttitudePlotter()
-
         # reference vectors
         #self.magRef = self.refMagVec()     # TODO: UNCOMMENT
         self.magRef = np.array((-9, 38, 22))
@@ -176,12 +171,6 @@ class AD_ekf:
             if (not self.testMode):
                 dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
                 self.transmitDataToFSW(dataToSend)
-
-            # Transmit data to my laptop
-            message = ",".join(map(str, Q_k1)) + "\n"
-            conn.sendall(message.encode())
-
-            plotter.update(Q_k1)
 
             # Wait until it's time to sample again
             curTime = time.time()
@@ -521,22 +510,6 @@ class AD_ekf:
         ani.save("spacecraft_attitude_ekf.mp4", writer="ffmpeg", fps=8)
 
         #plt.close()
-
-    
-    def initiateTCP(self):
-        HOST = "127.0.0.1"
-        PORT = 5000
-
-        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((HOST, PORT))
-        server.listen(1)
-
-        print("Waiting for visualization client...")
-        conn, addr = server.accept()
-        print(f"Connected to {addr}")
-
-        return conn
 
 
     def main(self):
