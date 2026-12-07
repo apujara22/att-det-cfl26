@@ -25,6 +25,8 @@ from AD7998_driver import AD7998
 import socket
 import struct
 
+from pygeomag import GeoMag, calculate_decimal_year
+
 
 # Test the filter with actual data
 
@@ -112,7 +114,10 @@ class AD_ekf:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
                 f.write(header)
-                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},0,0,0\n")            
+                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},0,0,0\n")  
+
+        # Set up reference vector calculation
+        geo_mag = GeoMag()
 
         """
         STATE ESTIMATION LOOP
@@ -124,13 +129,37 @@ class AD_ekf:
             sampleTime = time.time()
 
             # Collect measurements
-
             sunMeas = self.collectSunMeas()
             if (self.testMode):
                 # collect measurements directly
                 magMeas, gyrMeas = self.collectMagGyroMeas()
             else:
                 magMeas, gyrMeas = self.receiveDataFromFSW()
+
+            # Calculate reference vectors
+
+            if (self.testMode):
+                latitude = 42.28       # degrees North
+                longitude = -83.74     # degrees East-positive
+                altitude = 0.26        # km above mean sea level
+            else:
+                # TODO: grab from data coming from FSW
+                time.sleep(0.001)
+
+            # Calculate magnetic field
+            result = geo_mag.calculate(
+                glat=latitude,
+                glon=longitude,
+                alt=altitude,
+                time=2026.95
+            )
+
+            # Extract magnetic field components
+            magXtrue = result.x / 1000  # North
+            magYtrue = result.y / 1000  # East
+            magZtrue = result.z / 1000  # Down
+
+            print(f"reference mag vector: {magXtrue}, {magYtrue}, {magZtrue}");
 
             print(f"measured sun vector: {sunMeas}")
             print(f"measured mag vector: {magMeas}")
