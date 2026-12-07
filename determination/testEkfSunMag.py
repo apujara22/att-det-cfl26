@@ -8,7 +8,7 @@ from ahrs.utils import WMM
 from ahrs import DCM
 from ahrs import Quaternion
 from ahrs.filters import EKF
-from ekf_sun import EKF_SunMag
+from determination.ekf_sunMag import EKF_SunMag
 
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
@@ -26,6 +26,8 @@ import socket
 import struct
 
 from pygeomag import GeoMag, calculate_decimal_year
+
+import AttitudePlotter
 
 
 # Test the filter with actual data
@@ -52,8 +54,8 @@ class AD_ekf:
         self.gyrMeas = None
 
         # for plotting
-        self.h = None
-        self.s = None
+        self.magRef = None
+        self.sunRef = None
 
         self.DCMs = None
 
@@ -95,8 +97,16 @@ class AD_ekf:
             
 
     def estimationLoop(self):
+        conn = self.initiateTCP()
+        plotter = AttitudePlotter()
+
+        # reference vectors
+        #self.magRef = self.refMagVec()     # TODO: UNCOMMENT
+        self.magRef = np.array((-9, 38, 22))
+        self.sunRef = self.refSunVec()
+
         # initialize filter
-        ekf = EKF_SunMag(mag_ref=self.h, noises=self.processNoise, frame='ENU', frequency=1)
+        ekf = EKF_SunMag(mag_ref=self.magRef, noises=self.processNoise, frame='NED', frequency=self.rate)
         Q_k = self.q0
 
         # set up for data collection loop
@@ -116,8 +126,7 @@ class AD_ekf:
                 f.write(header)
                 f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},0,0,0\n")  
 
-        # Set up reference vector calculation
-        geo_mag = GeoMag()
+        
 
         """
         STATE ESTIMATION LOOP
@@ -136,30 +145,9 @@ class AD_ekf:
             else:
                 magMeas, gyrMeas = self.receiveDataFromFSW()
 
-            # Calculate reference vectors
-
-            if (self.testMode):
-                latitude = 42.28       # degrees North
-                longitude = -83.74     # degrees East-positive
-                altitude = 0.26        # km above mean sea level
-            else:
-                # TODO: grab from data coming from FSW
-                time.sleep(0.001)
-
-            # Calculate magnetic field
-            result = geo_mag.calculate(
-                glat=latitude,
-                glon=longitude,
-                alt=altitude,
-                time=2026.95
-            )
-
-            # Extract magnetic field components
-            magXtrue = result.x / 1000  # North
-            magYtrue = result.y / 1000  # East
-            magZtrue = result.z / 1000  # Down
-
-            print(f"reference mag vector: {magXtrue}, {magYtrue}, {magZtrue}");
+            # Calculate reference vectors, only every minute
+            if (numSamples % 300 == 0):   # TODO: modify this condition
+                magRef = self.refMagVec()
 
             print(f"measured sun vector: {sunMeas}")
             print(f"measured mag vector: {magMeas}")
@@ -188,6 +176,12 @@ class AD_ekf:
             if (not self.testMode):
                 dataToSend = np.array([Q_k1[0],Q_k1[1],Q_k1[2],Q_k1[3],sunMeas[0],sunMeas[1],sunMeas[2]], dtype='>f4')
                 self.transmitDataToFSW(dataToSend)
+
+            # Transmit data to my laptop
+            message = ",".join(map(str, Q_k1)) + "\n"
+            conn.sendall(message.encode())
+
+            plotter.update(Q_k1)
 
             # Wait until it's time to sample again
             curTime = time.time()
@@ -316,6 +310,33 @@ class AD_ekf:
 
         print(f"Sent data to {TARGET_IP}: {packet}")
         sock.close()
+
+    # TODO: change this to use WMM reference from AHRS
+    def refMagVec(self):
+        geo_mag = GeoMag()
+        
+        if (self.testMode):
+            latitude = 42.28       # degrees North
+            longitude = -83.74     # degrees East-positive
+            altitude = 0.26        # km above mean sea level
+        else:
+            # TODO: grab from data coming from FSW
+            time.sleep(0.001)
+
+        # Calculate magnetic field
+        result = geo_mag.calculate(glat=latitude, glon=longitude, alt=altitude, time=2026.95)
+        magXref = result.x / 1000  # North
+        magYref = result.y / 1000  # East
+        magZref = result.z / 1000  # Down
+        magRef = np.array((magXref, magYref, magZref))
+
+        print(f"reference mag vector: {magXref}, {magYref}, {magZref}")
+
+        return magRef
+
+    # TODO
+    def refSunVec(self):
+        return np.array((1, 0, 0))
     
 
     def plot2d(self, DCMs, magTrue, true1):
@@ -410,7 +431,7 @@ class AD_ekf:
         # Draw inertial-frame vectors ONCE; they remain fixed
         ax.quiver(
             0, 0, 0,
-            *self.h,
+            *self.magRef,
             color="blue",
             linewidth=2,
             arrow_length_ratio=0.12,
@@ -419,7 +440,7 @@ class AD_ekf:
 
         ax.quiver(
             0, 0, 0,
-            *self.s,
+            *self.sunRef,
             color="red",
             linewidth=2,
             arrow_length_ratio=0.12,
@@ -500,6 +521,23 @@ class AD_ekf:
         ani.save("spacecraft_attitude_ekf.mp4", writer="ffmpeg", fps=8)
 
         #plt.close()
+
+    
+    def initiateTCP(self):
+        HOST = "127.0.0.1"
+        PORT = 5000
+
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((HOST, PORT))
+        server.listen(1)
+
+        print("Waiting for visualization client...")
+        conn, addr = server.accept()
+        print(f"Connected to {addr}")
+
+        return conn
+
 
     def main(self):
         self.estimationLoop()

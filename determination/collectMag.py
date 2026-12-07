@@ -8,7 +8,7 @@ from ahrs.utils import WMM
 from ahrs import DCM
 from ahrs import Quaternion
 from ahrs.filters import EKF
-from ekf_sun import EKF_SunMag
+from determination.ekf_sunMag import EKF_SunMag
 
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
