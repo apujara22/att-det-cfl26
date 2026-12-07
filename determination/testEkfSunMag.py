@@ -65,7 +65,7 @@ class AD_ekf:
             """Configure Magnetometer"""
             self.pni_object = pni_rm3100.PniRm3100()
             self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
-            self.pni_object.print_status_statements = True
+            self.pni_object.print_status_statements = False
 
             # Assign PNI Device Address
             # Default is I2C_ADDR_LL (0x20)
@@ -132,13 +132,18 @@ class AD_ekf:
             else:
                 magMeas, gyrMeas = self.receiveDataFromFSW()
 
+            print(f"measured sun vector: {sunMeas}")
+            print(f"measured mag vector: {magMeas}")
+            print(f"measured gyro rates: {gyrMeas}\n")
+            print(f"starting estimation now")
+
             # Perform estimation!
             Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
             Q_k = Q_k1
             numSamples += 1
 
             # DEBUG
-            print(f"state: {Q_k1}\n")
+            print(f"performed ekf update. new state estimate: {Q_k1}\n")
 
             # Write to next row of csv file
             if self.saveRes:
@@ -196,7 +201,7 @@ class AD_ekf:
         print(f"-X: {sunMeas[0]}")
         print(f"+Y: {sunMeas[1]}")
         print(f"-Y: {sunMeas[4]}")
-        print(f"+Z: {sunMeas[3]}\n")
+        print(f"+Z: {sunMeas[3]}")
 
         sunX = max(abs(sunMeas[0]), sunMeas[2])
         sunY = max(sunMeas[1], abs(sunMeas[4]))
@@ -210,23 +215,28 @@ class AD_ekf:
 
     # Collect mag and gyro measurements from sensors
     def collectMagGyroMeas(self):
-        # Collect mag measurement
-        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+        # Collect mag and gyro measurements
         smbus_pni_rm3100.write_poll(self.i2cbus, self.pni_object)
+        self.IMU.getAgmt()
+
+        # Process measurements
+        while not smbus_pni_rm3100.read_status(self.i2cbus, self.pni_object):
+            print("waiting for DRDY line to go high before collecting mag meas\n")
+            time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
-        print(f"mag: {xNorth}, {yEast}, {zDown}")
         magX = xNorth
         magY = yEast
         magZ = zDown
 
         magMeas = np.array([magX, magY, magZ])
 
-        # Collect gyro measurement
-        self.IMU.getAgmt()
         gyrX = self.IMU.gyRaw
         gyrY = self.IMU.gzRaw
         gyrZ = self.IMU.gxRaw
         gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+
+        # Cleanup
+        self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
         return magMeas, gyrMeas
 
