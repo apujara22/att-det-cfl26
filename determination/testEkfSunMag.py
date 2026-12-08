@@ -98,7 +98,7 @@ class AD_ekf:
         # reference vectors
         #self.magRef = self.refMagVec()     # TODO: UNCOMMENT
         self.magRef = np.array((-9, 38, 22))
-        self.sunRef = self.refSunVec()
+        self.sunRef = self.refSunVec()      # TODO: finish this function
 
         # initialize filter
         ekf = EKF_SunMag(mag_ref=self.magRef, noises=self.processNoise, frame='NED', frequency=self.rate)
@@ -303,6 +303,10 @@ class AD_ekf:
     # TODO: change this to use WMM reference from AHRS
     def refMagVec(self):
         geo_mag = GeoMag()
+
+        latitude = 42.28       # degrees North
+        longitude = -83.74     # degrees East-positive
+        altitude = 0.26        # km above mean sea level
         
         if (self.testMode):
             latitude = 42.28       # degrees North
