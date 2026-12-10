@@ -46,7 +46,7 @@ def collect(rate):
         data6 = (rawCounts[ADC_CH6]/4096) * 3.0
         data7 = (rawCounts[ADC_CH7]/4096) * 3.0
 
-        print(f"sample {numSamples}:\t\t{data2}\t{data3}\t{data4}\t{data5}\t{data6}\t{data7} V") 
+        print(f"sample {numSamples}, channel 7:\t\t{data7} V") 
 
         sampleTime = time.time()
         diffTime = startTime - sampleTime
