@@ -258,7 +258,7 @@ class AD_ekf:
 
         # Process measurements
         while not smbus_pni_rm3100.read_status(self.i2cbus, self.pni_object):
-            print("waiting for DRDY line to go high before collecting mag meas\n")
+            print("waiting for DRDY line to go high before collecting mag meas")
             time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
         magX = -zDown
@@ -327,7 +327,7 @@ class AD_ekf:
 
     # Calculate current reference magnetic field vector
     def refMagVec(self, lat, lon, alt):
-        if (self.testMode & ~self.testingOutside):
+        if (self.testMode & (not self.testingOutside)):
             return np.array((-9, 38, 22))
 
         self.wmm = WMM(latitude=lat, longitude=lon, height=alt, date=datetime.date.today())
@@ -344,7 +344,7 @@ class AD_ekf:
 
     # Calculate current reference sun vector
     def refSunVec(self, lat, lon, alt, t):
-        if (self.testMode & ~self.testingOutside):
+        if (self.testMode & (not self.testingOutside)):
             return np.array((1.0, 0.0, 0.0))
         
         # Make sure time is timezone-aware
