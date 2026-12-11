@@ -344,7 +344,7 @@ class AD_ekf:
 
     # Calculate current reference sun vector
     def refSunVec(self, lat, lon, alt, t):
-        if (self.testMode):
+        if (self.testMode & ~self.testingOutside):
             return np.array((1.0, 0.0, 0.0))
         
         # Make sure time is timezone-aware
