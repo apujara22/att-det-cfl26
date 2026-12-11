@@ -1,6 +1,8 @@
 import numpy as np
+import pandas as pd
 import ahrs
 import datetime
+from zoneinfo import ZoneInfo
 import time
 import os
 
@@ -9,9 +11,6 @@ from ahrs import DCM
 from ahrs import Quaternion
 from ahrs.filters import EKF
 from ekf_sunMag import EKF_SunMag
-
-import matplotlib.pyplot as plt
-from matplotlib.animation import FuncAnimation
 
 import pni_rm3100
 import smbus_pni_rm3100
@@ -25,7 +24,7 @@ from AD7998_driver import AD7998
 import socket
 import struct
 
-from pygeomag import GeoMag, calculate_decimal_year
+import pvlib
 
 
 # Test the filter with actual data
@@ -39,11 +38,12 @@ class AD_ekf:
         self.testMode = 0
 
         # for data collection (USER INPUTS)
-        self.rate = 2                                   # [Hz]
+        self.rate = 1                                   # [Hz]
         self.fileRegen = 300                            # [sec]
-        self.processNoise = [0.1**2, 0.3**2, 0.5**2]    # [1 sigma]
+        self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0.6, 0.8, 0, 0])
         self.saveRes = True
+        self.wmm = ahrs.utils.WMM(latitude=41.94, longitude=-84.66, height=1)    # hillsdale for now. defaults to today using datetime
 
         # for sample data generation
         self.num_samples = 100
@@ -52,8 +52,10 @@ class AD_ekf:
         self.gyrMeas = None
 
         # for plotting
-        self.magRef = None
-        self.sunRef = None
+        self.magRef = self.refMagVec(41.94, -84.66, 1)
+        self.sunRef = self.refSunVec(41.94, -84.66, 1, datetime.now(ZoneInfo("UTC")))
+        if (self.testMode):
+            self.magRef = np.array((-9, 38, 22))
 
         self.DCMs = None
 
@@ -95,10 +97,10 @@ class AD_ekf:
             
 
     def estimationLoop(self):
-        # reference vectors
-        #self.magRef = self.refMagVec()     # TODO: UNCOMMENT
-        self.magRef = np.array((-9, 38, 22))
-        self.sunRef = self.refSunVec()      # TODO: finish this function
+        #DEBUG
+        register = self.IMU._i2c.readByte(self.IMU.address, self.IMU.AGB2_REG_GYRO_CONFIG_1)
+        print(f"register val for imu range: {register}")
+        time.sleep(5)
 
         # initialize filter
         ekf = EKF_SunMag(mag_ref=self.magRef, noises=self.processNoise, frame='NED', frequency=self.rate)
@@ -114,48 +116,64 @@ class AD_ekf:
         fileName = os.path.join(directory, str(time.time())+".csv")
         os.makedirs(directory, exist_ok=True)
 
-        header = "unixTime,q0,q1,q2,q3,sunX,sunY,sunZ\n"
+        header = "unixTime,q0,q1,q2,q3,photo2,photo3,photo4,photo5,photo6\n"
         if self.saveRes:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
                 f.write(header)
-                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]},0,0,0\n")  
+                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]}0,0,0,0,0\n")  
 
         
 
         """
         STATE ESTIMATION LOOP
-
         This is the primary loop for collecting data points and updating the state estimation.
         """
+
         # Data collection loop
         while diffTime < (1/self.rate):
             sampleTime = time.time()
 
             # Collect measurements
-            sunMeas = self.collectSunMeas()
+            sunMeas, sunVolts = self.collectSunMeas()
             if (self.testMode):
-                # collect measurements directly
                 magMeas, gyrMeas = self.collectMagGyroMeas()
+                lat = 42.28       # degrees North
+                lon = -83.74     # degrees East-positive
+                alt = 0.26        # km above mean sea level
             else:
-                magMeas, gyrMeas = self.receiveDataFromFSW()
-
-            # Calculate reference vectors, only every minute
-            if (numSamples % 300 == 0):   # TODO: modify this condition
-                magRef = self.refMagVec()
+                lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
 
             print(f"measured sun vector: {sunMeas}")
             print(f"measured mag vector: {magMeas}")
             print(f"measured gyro rates: {gyrMeas}\n")
             print(f"starting estimation now")
 
-            # Perform estimation!
-            Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)
+            # Calculate reference vectors, only every minute
+            if ((numSamples/self.rate) % 60 == 0):
+                magRef = self.refMagVec(lat, lon, alt)
+                sunRef = self.refSunVec(lat, lon, alt)
+
+                if self.saveRes:
+                    with open(fileName, 'a') as f:
+                        f.write(f"newMagRef,{magRef[0]},{magRef[1]},{magRef[2]}\n")
+                        f.write(f"newSunRef,{sunRef[0]},{sunRef[1]},{sunRef[2]}\n")
+
+                # Perform estimation!
+                Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas, magnetic_ref=magRef, sun_ref=sunRef)
+
+            else:
+                Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)            
+
+            P_k1 = ekf.P
+            K_k1 = ekf.K
+
             Q_k = Q_k1
             numSamples += 1
 
             # DEBUG
             print(f"performed ekf update. new state estimate: {Q_k1}\n")
+            print(f"new covariance: {P_k1}")
 
             # Write to next row of csv file
             if self.saveRes:
@@ -165,7 +183,11 @@ class AD_ekf:
                         f.write(header)
                     numSamples = 0
                 with open(fileName, 'a') as f:
-                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunMeas[0]},{sunMeas[1]},{sunMeas[2]}\n")
+                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunVolts[0]},{sunVolts[1]},{sunVolts[2]},{sunVolts[3]},{sunVolts[4]}\n")
+                    # write covariance and Kalman gain every 10 seconds
+                    if ((numSamples/self.rate) % 10 == 0):
+                        f.write(f"{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]},\n")
+                        f.write(f"{','.join(map(str, K_k1.flatten()))},\n")
 
             # Transmit data to FSW
             if (not self.testMode):
@@ -200,8 +222,7 @@ class AD_ekf:
         sunVolts = np.array([voltage2, voltage3, voltage4, voltage5, voltage6])
         sunMeas = self.calcSunVec(sunVolts)
 
-        return sunMeas
-
+        return sunMeas, sunVolts
 
     # Takes in the measured sun vector as [-X, +Y, +X, +Z, -Y]
     def calcSunVec(self, sunMeas):
@@ -233,7 +254,6 @@ class AD_ekf:
 
         return sun_vec
 
-
     # Collect mag and gyro measurements from sensors
     def collectMagGyroMeas(self):
         # Collect mag and gyro measurements
@@ -249,18 +269,17 @@ class AD_ekf:
         magY = yEast
         magZ = zDown
 
-        magMeas = np.array([magX, magY, magZ])
+        magMeas = np.array([magX, magY, magZ]) * 1000   # convert to [nT]
 
-        gyrX = self.IMU.gyRaw
-        gyrY = self.IMU.gzRaw
-        gyrZ = self.IMU.gxRaw
+        gyrX = -self.IMU.gyRaw * np.pi / 180
+        gyrY = self.IMU.gzRaw * np.pi / 180
+        gyrZ = -self.IMU.gxRaw * np.pi / 180
         gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
 
         # Cleanup
         self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
         return magMeas, gyrMeas
-
 
     # Receive mag and gyro measurements from FSW
     def receiveDataFromFSW(self):
@@ -274,9 +293,15 @@ class AD_ekf:
         print(f"Received data from: {addr}\n")
         sock.close()
 
-        accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ= struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this and change to be 12 floats and 48 bytes
+        lat, lon, alt, gyrX, gyrY, gyrZ, magX, magY, magZ = struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this and change to be 12 floats and 48 bytes
 
-        magMeas = np.array([magX, magY, magZ])
+        alt = alt / 1000    # convert [m] to [km]
+
+        gyrX = -gyrY * 180 / np.pi
+        gyrY = gyrZ * 180 / np.pi
+        gyrZ = -gyrX * 180 / np.pi
+
+        magMeas = np.array([magX, magY, magZ]) * 1000   # convert to [nT]
         gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
 
         # DEBUG
@@ -284,7 +309,7 @@ class AD_ekf:
         # print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
         # print(f"gryo: [{accelX}, {accelY}, {accelZ}]\n")        
         
-        return magMeas, gyrMeas
+        return lat, lon, alt, magMeas, gyrMeas
 
     # Transmit current state and measured sun vector to FSW
     def transmitDataToFSW(self, data):
@@ -300,86 +325,51 @@ class AD_ekf:
         print(f"Sent data to {TARGET_IP}: {packet}")
         sock.close()
 
-    # TODO: change this to use WMM reference from AHRS
-    def refMagVec(self):
-        geo_mag = GeoMag()
+    # Calculate current reference magnetic field vector
+    def refMagVec(self, lat, lon, alt):
+        self.wmm = WMM(latitude=lat, longitude=lon, height=alt, date=datetime.date.today())
 
-        latitude = 42.28       # degrees North
-        longitude = -83.74     # degrees East-positive
-        altitude = 0.26        # km above mean sea level
-        
-        if (self.testMode):
-            latitude = 42.28       # degrees North
-            longitude = -83.74     # degrees East-positive
-            altitude = 0.26        # km above mean sea level
-        else:
-            # TODO: grab from data coming from FSW
-            time.sleep(0.001)
+        magXref = self.wmm.X
+        magYref = self.wmm.Y
+        magZref = self.wmm.Z
 
-        # Calculate magnetic field
-        result = geo_mag.calculate(glat=latitude, glon=longitude, alt=altitude, time=2026.95)
-        magXref = result.x / 1000  # North
-        magYref = result.y / 1000  # East
-        magZref = result.z / 1000  # Down
         magRef = np.array((magXref, magYref, magZref))
 
-        print(f"reference mag vector: {magXref}, {magYref}, {magZref}")
+        print(f"reference mag vector: magRef")
 
         return magRef
 
-    # TODO
-    def refSunVec(self):
-        return np.array((1, 0, 0))
-    
+    # Calculate current reference sun vector
+    def refSunVec(self, lat, lon, alt, t):
+        if (self.testMode):
+            return np.array((1, 0, 0))
+        
+        # Make sure time is timezone-aware
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=datetime.timezone.utc)
 
-    def plot2d(self, DCMs, magTrue, true1):
+        # Calculate solar position
+        solar_position = pvlib.solarposition.get_solarposition(
+            time=pd.DatetimeIndex([t]),
+            latitude=lat,
+            longitude=lon,
+            altitude=alt
+        )
 
-        DCMs = np.zeros(np.size(Q, 1), np.size(Q, 2), np.size(Q, 3))
-        for i in range(1, Q):
-            DCMs[1:3, 1:3, i] = Q[i].to_DCM()
+        # Extract azimuth and elevation (degrees)
+        azimuth = np.radians(solar_position["azimuth"].iloc[0])
+        elevation = np.radians(solar_position["elevation"].iloc[0])
 
-        theta = np.linspace(0.01, 2*np.pi-0.01, 50)
-        trueX = np.cos(theta)
-        trueY = np.sin(theta)
-        trueZ = np.zeros(np.size(theta))
-        true_vectors = np.column_stack((trueX, trueY, trueZ))
+        # Convert to NED unit vector
+        sunRef = np.array([
+            np.cos(elevation) * np.cos(azimuth),  # North
+            np.cos(elevation) * np.sin(azimuth),  # East
+            -np.sin(elevation)                  # Down
+        ])
 
-        measured_vectors = DCMs * np.eye(3)
+        print(f"reference sun vector: {sunRef}")
 
-
-
-        # Time vector (replace dt with your actual sampling interval)
-        dt = 1
-        time = np.arange(len(true_vectors)) * dt
-
-        # Create three subplots
-        fig, axes = plt.subplots(3, 1, figsize=(12, 9), sharex=True)
-
-        axis_labels = ['X', 'Y', 'Z']
-
-        for i in range(3):
-            axes[i].plot(
-                time, true_vectors[:, i],
-                label=f'True {axis_labels[i]}',
-                linewidth=2
-            )
-
-            axes[i].plot(
-                time, measured_vectors[:, i],
-                '--',
-                label=f'Measured {axis_labels[i]}',
-                linewidth=1.5
-            )
-
-            axes[i].set_ylabel(f'{axis_labels[i]} Component')
-            axes[i].legend(loc='upper right')
-            axes[i].grid(True)
-
-        axes[0].set_title('True vs Measured Vector Components')
-        axes[2].set_xlabel('Time (s)')
-
-        plt.tight_layout()
-        plt.show()
+        return sunRef
 
 
     def plot(self):

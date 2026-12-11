@@ -984,7 +984,7 @@ class EKF_SunMag:
         self.q0: np.ndarray = kwargs.get('q0')
         self.P: np.ndarray = kwargs.get('P', np.identity(4))    # Initial state covariance
         self.R: np.ndarray = self._set_measurement_noise_covariance(**kwargs)
-        self._set_reference_frames(kwargs.get('magnetic_ref'), self.frame)
+        self._set_reference_frames(kwargs.get('magnetic_ref'), kwargs.get('sun_ref'), self.frame)
         self._assert_validity_of_inputs()
         # Process of data is given
         if self.gyr is not None and self.sun is not None:
@@ -1002,7 +1002,7 @@ class EKF_SunMag:
         self.g_noise, self.a_noise, self.m_noise = self.noises
         return np.diag(np.repeat(self.noises[1:], 3))
 
-    def _set_reference_frames(self, mref: float, frame: str = 'NED') -> None:
+    def _set_reference_frames(self, mref: float, sref: float, frame: str = 'NED') -> None:
         if not isinstance(frame, str):
             raise TypeError(f"Parameter 'frame' must be a string. Got {type(frame)}.")
         if frame.upper() not in ['NED', 'ENU']:
@@ -1012,7 +1012,7 @@ class EKF_SunMag:
             # Local magnetic reference of Munich, Germany
             from ahrs.common.constants import MUNICH_LATITUDE, MUNICH_LONGITUDE, MUNICH_HEIGHT
             from ahrs.utils.wmm import WMM
-            wmm = WMM(latitude=MUNICH_LATITUDE, longitude=MUNICH_LONGITUDE, height=MUNICH_HEIGHT)
+            wmm = WMM(latitude=41.94, longitude=-84.66, height=1)
             self.m_ref = np.array([wmm.X, wmm.Y, wmm.Z]) if frame.upper() == 'NED' else np.array([wmm.Y, wmm.X, -wmm.Z])
         elif isinstance(mref, bool):
             raise TypeError("Invalid magnetic reference. Try a float or a numpy.ndarray.")
@@ -1031,9 +1031,11 @@ class EKF_SunMag:
             if not isinstance(item, (int, float)):
                 raise TypeError(f"mref must be given as a 1-dimensional array of floats. Got {type(item)} instead.")
         self.m_ref /= np.linalg.norm(self.m_ref)
-        # Sun Reference Vector
-        self.s_ref = np.array([0.0, -1.0, 0.0]) if frame.upper() == 'NED' else np.array([-1.0, 0.0, 0.0])    # TODO: replace this with sun reference vector as input into function
 
+        # Sun Reference Vector
+        self.s_ref = np.copy(sref)
+        self.s_ref /= np.linalg.norm(self.s_ref)
+        
     def _assert_validity_of_inputs(self):
         """Asserts the validity of the inputs."""
         for item in ["frequency", "Dt"]:
@@ -1322,7 +1324,7 @@ class EKF_SunMag:
         H = np.vstack((H, H_2)) # shifted tab left up to here
         return 2.0*H
 
-    def update(self, q: np.ndarray, gyr: np.ndarray, sun: np.ndarray, mag: np.ndarray = None, dt: float = None) -> np.ndarray:
+    def update(self, q: np.ndarray, gyr: np.ndarray, sun: np.ndarray, mag: np.ndarray, dt: float = None, magnetic_ref: np.ndarray = None, sun_ref: np.ndarray = None) -> np.ndarray:
         """
         Perform an update of the state.
 
@@ -1348,17 +1350,21 @@ class EKF_SunMag:
         _assert_numerical_iterable(q, 'Quaternion')
         _assert_numerical_iterable(gyr, 'Tri-axial gyroscope sample')
         _assert_numerical_iterable(sun, 'Tri-axial sun sensor sample')
-        if mag is not None:
-            _assert_numerical_iterable(mag, 'Tri-axial magnetometer sample')
+        _assert_numerical_iterable(mag, 'Tri-axial magnetometer sample')
         dt = self.Dt if dt is None else dt
+
+        # AP: adding this
+        if magnetic_ref is not None and sun_ref is not None:
+            self._set_reference_frames(mref=magnetic_ref, sref=sun_ref)
+
         if not np.isclose(np.linalg.norm(q), 1.0):
             raise ValueError("A-priori quaternion must have a norm equal to 1.")
         # Current Measurements
         g = np.array(gyr)                       # Gyroscope data (control vector)
         s = np.array(sun)
         s_norm = np.linalg.norm(s)
-        if s_norm == 0:
-            return q
+        # if s_norm == 0:
+        #     return q
         s /= s_norm
         z = np.copy(s)
         if mag is not None:
@@ -1382,4 +1388,7 @@ class EKF_SunMag:
         self.P = (np.identity(4) - K@H)@P_t     # Updated Covariance Matrix
         q = q_t + K@v                           # Corrected State
         q /= np.linalg.norm(q)
+
+        self.K = K.copy()
+
         return q
