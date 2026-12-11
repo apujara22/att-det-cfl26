@@ -146,7 +146,7 @@ class AD_ekf:
             print(f"Performing Estimation for sample {numSamples}...")
 
             # Calculate reference vectors, only every minute
-            if ((numSamples/self.rate) % 60 == 0):
+            if ((numSamples/self.rate) % 10 == 0):
                 self.magRef = self.refMagVec(lat, lon, alt)
                 self.sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
                 print(f"### reference vectors updated ###")
