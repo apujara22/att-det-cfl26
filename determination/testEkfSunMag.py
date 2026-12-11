@@ -36,10 +36,10 @@ class AD_ekf:
         MOST IMPORTANT SETTING: select mode. set to 1 for test
         """
         self.testMode = 1
-        self.testingOutside = 0
+        self.testingOutside = 1
 
         # for data collection (USER INPUTS)
-        self.rate = 10                                  # [Hz]
+        self.rate = 0.2                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0.6, 0.8, 0, 0])
