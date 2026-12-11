@@ -103,7 +103,7 @@ class AD_ekf:
         time.sleep(5)
 
         # initialize filter
-        ekf = EKF_SunMag(mag_ref=self.magRef, noises=self.processNoise, frame='NED', frequency=self.rate)
+        ekf = EKF_SunMag(mag_ref=self.magRef, sun_ref=self.sunRef, noises=self.processNoise, frame='NED', frequency=self.rate)
         Q_k = self.q0
 
         # set up for data collection loop
