@@ -152,7 +152,7 @@ class AD_ekf:
             # Calculate reference vectors, only every minute
             if ((numSamples/self.rate) % 60 == 0):
                 magRef = self.refMagVec(lat, lon, alt)
-                sunRef = self.refSunVec(lat, lon, alt)
+                sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
 
                 if self.saveRes:
                     with open(fileName, 'a') as f:
