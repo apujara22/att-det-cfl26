@@ -39,7 +39,7 @@ class AD_ekf:
         self.testingOutside = 0
 
         # for data collection (USER INPUTS)
-        self.rate = 10                                  # [Hz]
+        self.rate = 0.5                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0, 1, 0, 0])                # X pointing north, Z pointing up
@@ -139,6 +139,7 @@ class AD_ekf:
                 alt = 0.26        # km above mean sea level
             else:
                 lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
+                print(f"GPS data received: lat = {lat}, lon = {lon}, alt = {alt}")
 
             print(f"measured sun vector: {sunMeas}")
             print(f"measured mag vector: {magMeas}")
