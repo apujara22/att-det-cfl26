@@ -35,27 +35,23 @@ class AD_ekf:
         """
         MOST IMPORTANT SETTING: select mode. set to 1 for test
         """
-        self.testMode = 0
+        self.testMode = 1
+        self.testingOutside = 0
 
         # for data collection (USER INPUTS)
-        self.rate = 10                                   # [Hz]
+        self.rate = 10                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0.6, 0.8, 0, 0])
         self.saveRes = True
-        self.wmm = ahrs.utils.WMM(latitude=41.94, longitude=-84.66, height=1)    # hillsdale for now. defaults to today using datetime
-
-        # for sample data generation
-        self.num_samples = 100
-        self.magMeas = None
-        self.sunMeas = None
-        self.gyrMeas = None
+        self.wmm = ahrs.utils.WMM(latitude=41.839652, longitude=-84.750008, height=1)    # Reading, MI. defaults to today using datetime
 
         # for plotting
-        self.magRef = self.refMagVec(41.94, -84.66, 1)
-        self.sunRef = self.refSunVec(41.94, -84.66, 1, datetime.datetime.now(ZoneInfo("UTC")))
-        if (self.testMode):
-            self.magRef = np.array((-9, 38, 22))
+        self.sunRef = self.refSunVec(41.839652, -84.750008, 0.26, datetime.datetime.now(ZoneInfo("UTC")))
+        if (self.testMode & self.testingOutside):
+            self.magRef = self.refMagVec(42.293267, -83.711680, 0.26)   # Ann Arbor lat/lon
+        else:
+            self.magRef = self.refMagVec(41.839652, -84.750008, 0.26)
 
         self.DCMs = None
 
@@ -91,7 +87,7 @@ class AD_ekf:
             """Configure IMU"""
             self.IMU = qwiic_icm20948.QwiicIcm20948()
             self.IMU.begin()
-            self.IMU.setFullScaleRangeGyro(0b00)
+            self.IMU.setFullScaleRangeGyro(0b10)
 
         self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
             
@@ -144,23 +140,26 @@ class AD_ekf:
             else:
                 lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
 
-            print(f"measured sun vector: {sunMeas}")
-            print(f"measured mag vector: {magMeas}")
-            print(f"measured gyro rates: {gyrMeas}\n")
-            print(f"starting estimation now")
-
             # Calculate reference vectors, only every minute
             if ((numSamples/self.rate) % 60 == 0):
-                magRef = self.refMagVec(lat, lon, alt)
-                sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
+                self.magRef = self.refMagVec(lat, lon, alt)
+                self.sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
+                print(f"### reference vectors updated ###\n")
 
                 if self.saveRes:
                     with open(fileName, 'a') as f:
-                        f.write(f"newMagRef,{magRef[0]},{magRef[1]},{magRef[2]}\n")
-                        f.write(f"newSunRef,{sunRef[0]},{sunRef[1]},{sunRef[2]}\n")
+                        f.write(f"newMagRef,{self.magRef[0]},{self.magRef[1]},{self.magRef[2]}\n")
+                        f.write(f"newSunRef,{self.sunRef[0]},{self.sunRef[1]},{self.sunRef[2]}\n")
+
+                print(f"measured sun vector: {sunMeas}\n")
+                print(f"reference sun vector: {self.sunRef}\n")
+                print(f"measured mag vector: {magMeas}\n")
+                print(f"reference mag vector: {self.magRef}\n")
+                print(f"measured gyro rates: {gyrMeas}\n")
+                print(f"Performing Estimation for sample {numSamples}...\n")
 
                 # Perform estimation!
-                Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas, magnetic_ref=magRef, sun_ref=sunRef)
+                Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas, magnetic_ref=self.magRef, sun_ref=self.sunRef)
 
             else:
                 Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas)            
@@ -172,8 +171,8 @@ class AD_ekf:
             numSamples += 1
 
             # DEBUG
-            print(f"performed ekf update. new state estimate: {Q_k1}\n")
-            print(f"new covariance: {P_k1}")
+            print(f"Estimation complete. New state estimate: {Q_k1}\n")
+            print(f"New covariance: {P_k1}\n\n")
 
             # Write to next row of csv file
             if self.saveRes:
@@ -186,7 +185,7 @@ class AD_ekf:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunVolts[0]},{sunVolts[1]},{sunVolts[2]},{sunVolts[3]},{sunVolts[4]}\n")
                     # write covariance and Kalman gain every 10 seconds
                     if ((numSamples/self.rate) % 10 == 0):
-                        f.write(f"COVARIANCE,{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]},\n")
+                        f.write(f"COVARIANCE,{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]}\n")
                         f.write(f"KALMANGAIN,{','.join(map(str, K_k1.flatten()))},\n")
 
             # Transmit data to FSW
@@ -264,16 +263,16 @@ class AD_ekf:
             print("waiting for DRDY line to go high before collecting mag meas\n")
             time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
-        magX = xNorth
-        magY = yEast
-        magZ = zDown
+        magX = -zDown
+        magY = xNorth
+        magZ = -yEast
 
         magMeas = np.array([magX, magY, magZ]) * 1000   # convert to [nT]
 
-        gyrX = -self.IMU.gyRaw * np.pi / 180
-        gyrY = self.IMU.gzRaw * np.pi / 180
-        gyrZ = -self.IMU.gxRaw * np.pi / 180
-        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+        gyrX = -self.IMU.gyRaw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+        gyrY = self.IMU.gzRaw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+        gyrZ = -self.IMU.gxRaw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+        gyrMeas = np.array([gyrX, gyrY, gyrZ])
 
         # Cleanup
         self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
@@ -292,16 +291,20 @@ class AD_ekf:
         print(f"Received data from: {addr}\n")
         sock.close()
 
-        lat, lon, alt, gyrX, gyrY, gyrZ, magX, magY, magZ = struct.unpack('!9f', data[:36])     # TODO: add gps lat, lon, alt to this and change to be 12 floats and 48 bytes
+        accelX, accelY, accelZ, gyrXraw, gyrYraw, gyrZraw, magXraw, magYraw, magZraw, lat, lon, alt = struct.unpack('!12f', data[:48])
 
         alt = alt / 1000    # convert [m] to [km]
 
-        gyrX = -gyrY * 180 / np.pi
-        gyrY = gyrZ * 180 / np.pi
-        gyrZ = -gyrX * 180 / np.pi
+        gyrX = -gyrYraw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+        gyrY = gyrZraw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+        gyrZ = -gyrXraw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
+
+        magX = -magZraw
+        magY = magXraw
+        magZ = -magYraw
 
         magMeas = np.array([magX, magY, magZ]) * 1000   # convert to [nT]
-        gyrMeas = np.array([gyrX, gyrY, gyrZ]) / self.gyroSensitivityScale
+        gyrMeas = np.array([gyrX, gyrY, gyrZ])
 
         # DEBUG
         # print(f"mag: [{magX}, {magY}, {magZ}]")
@@ -326,6 +329,9 @@ class AD_ekf:
 
     # Calculate current reference magnetic field vector
     def refMagVec(self, lat, lon, alt):
+        if (self.testMode & ~self.testingOutside):
+            return np.array((-9, 38, 22))
+
         self.wmm = WMM(latitude=lat, longitude=lon, height=alt, date=datetime.date.today())
 
         magXref = self.wmm.X
