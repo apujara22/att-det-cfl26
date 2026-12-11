@@ -39,7 +39,7 @@ class AD_ekf:
         self.testingOutside = 1
 
         # for data collection (USER INPUTS)
-        self.rate = 0.2                                  # [Hz]
+        self.rate = 2                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0.6, 0.8, 0, 0])
@@ -112,12 +112,12 @@ class AD_ekf:
         fileName = os.path.join(directory, str(time.time())+".csv")
         os.makedirs(directory, exist_ok=True)
 
-        header = "unixTime,q0,q1,q2,q3,photo2,photo3,photo4,photo5,photo6\n"
+        header = "unixTime,q0,q1,q2,q3,photo -X,photo +Y,photo +X,photo +Z,photo -Y,magX,magY,magZ,gyrX,gyrY,gyrZ\n"
         if self.saveRes:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
                 f.write(header)
-                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]}0,0,0,0,0\n")  
+                f.write(f"{sampleTime},{Q_k[0]},{Q_k[1]},{Q_k[2]},{Q_k[3]}0,0,0,0,0,0,0,0,0,0,0\n")  
 
         
 
@@ -146,7 +146,7 @@ class AD_ekf:
             print(f"Performing Estimation for sample {numSamples}...")
 
             # Calculate reference vectors, only every minute
-            if ((numSamples/self.rate) % 10 == 0):
+            if ((numSamples/self.rate) % 60 == 0):
                 self.magRef = self.refMagVec(lat, lon, alt)
                 self.sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
                 print(f"### reference vectors updated ###")
@@ -180,7 +180,7 @@ class AD_ekf:
                         f.write(header)
                     numSamples = 0
                 with open(fileName, 'a') as f:
-                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunVolts[0]},{sunVolts[1]},{sunVolts[2]},{sunVolts[3]},{sunVolts[4]}\n")
+                    f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunVolts[0]},{sunVolts[1]},{sunVolts[2]},{sunVolts[3]},{sunVolts[4]},{magMeas[0]},{magMeas[1]},{magMeas[2]},{gyrMeas[0]},{gyrMeas[1]},{gyrMeas[2]},\n")        # TODO: remove extra for flight
                     # write covariance and Kalman gain every 10 seconds
                     if ((numSamples/self.rate) % 10 == 0):
                         f.write(f"COVARIANCE,{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]}\n")
