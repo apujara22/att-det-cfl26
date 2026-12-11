@@ -33,10 +33,10 @@ class AD_ekf:
 
     def __init__(self):
         """
-        MOST IMPORTANT SETTING: select mode. set to 1 for test
+        MOST IMPORTANT SETTING: select mode. set to 1 for test. set to 0 for flight
         """
-        self.testMode = 1
-        self.testingOutside = 1
+        self.testMode = 0
+        self.testingOutside = 0
 
         # for data collection (USER INPUTS)
         self.rate = 10                                  # [Hz]
@@ -112,7 +112,7 @@ class AD_ekf:
         fileName = os.path.join(directory, str(time.time())+".csv")
         os.makedirs(directory, exist_ok=True)
 
-        header = "unixTime,q0,q1,q2,q3,photo -X,photo +Y,photo +X,photo +Z,photo -Y,magX,magY,magZ,gyrX,gyrY,gyrZ\n"
+        header = "unixTime,q0,q1,q2,q3,photo -X,photo +Y,photo +X,photo +Z,photo -Y,magX(nT),magY(nT),magZ(nT),gyrX(rad/s),gyrY(rad/s),gyrZ(rad/s)\n"
         if self.saveRes:
             print(f"files will be saved to {fileName}")
             with open(fileName, 'a') as f:
