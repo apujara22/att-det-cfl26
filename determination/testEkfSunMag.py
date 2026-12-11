@@ -53,7 +53,7 @@ class AD_ekf:
 
         # for plotting
         self.magRef = self.refMagVec(41.94, -84.66, 1)
-        self.sunRef = self.refSunVec(41.94, -84.66, 1, datetime.now(ZoneInfo("UTC")))
+        self.sunRef = self.refSunVec(41.94, -84.66, 1, datetime.datetime.now(ZoneInfo("UTC")))
         if (self.testMode):
             self.magRef = np.array((-9, 38, 22))
 
@@ -335,7 +335,7 @@ class AD_ekf:
 
         magRef = np.array((magXref, magYref, magZref))
 
-        print(f"reference mag vector: magRef")
+        print(f"reference mag vector: {magRef}")
 
         return magRef
 
