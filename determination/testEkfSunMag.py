@@ -170,8 +170,8 @@ class AD_ekf:
             numSamples += 1
 
             # DEBUG
-            print(f"Estimation complete. New state estimate: {Q_k1}")
-            print(f"New covariance: {P_k1}\n")
+            # print(f"Estimation complete. New state estimate: {Q_k1}")
+            # print(f"New covariance: {P_k1}\n")
 
             # Write to next row of csv file
             if self.saveRes:
@@ -323,7 +323,7 @@ class AD_ekf:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.sendto(packet, (TARGET_IP, TARGET_PORT))
 
-        print(f"Sent data to {TARGET_IP}: {packet}")
+        print(f"Sent data to {TARGET_IP}")      # took out " : {packet}"
         sock.close()
 
     # Calculate current reference magnetic field vector
