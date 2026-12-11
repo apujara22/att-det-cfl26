@@ -89,14 +89,14 @@ class AD_ekf:
             self.IMU.begin()
             self.IMU.setFullScaleRangeGyro(0b11)
 
+            register = self.IMU._i2c.readByte(self.IMU.address, self.IMU.AGB2_REG_GYRO_CONFIG_1)
+            print(f"register val for imu range: {register}")
+
         self.gyroSensitivityScale = 16.4            # TODO: change if changing previous line!
             
 
-    def estimationLoop(self):
-        #DEBUG
-        register = self.IMU._i2c.readByte(self.IMU.address, self.IMU.AGB2_REG_GYRO_CONFIG_1)
-        print(f"register val for imu range: {register}")
-        time.sleep(20)
+    def estimationLoop(self):        
+        time.sleep(5)
 
         # initialize filter
         ekf = EKF_SunMag(mag_ref=self.magRef, sun_ref=self.sunRef, noises=self.processNoise, frame='NED', frequency=self.rate)
