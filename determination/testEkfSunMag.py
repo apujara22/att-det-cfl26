@@ -140,23 +140,21 @@ class AD_ekf:
             else:
                 lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
 
+            print(f"measured sun vector: {sunMeas}")
+            print(f"measured mag vector: {magMeas}")
+            print(f"measured gyro rates: {gyrMeas}\n")
+            print(f"Performing Estimation for sample {numSamples}...")
+
             # Calculate reference vectors, only every minute
             if ((numSamples/self.rate) % 60 == 0):
                 self.magRef = self.refMagVec(lat, lon, alt)
                 self.sunRef = self.refSunVec(lat, lon, alt, datetime.datetime.now(ZoneInfo("UTC")))
-                print(f"### reference vectors updated ###\n")
+                print(f"### reference vectors updated ###")
 
                 if self.saveRes:
                     with open(fileName, 'a') as f:
                         f.write(f"newMagRef,{self.magRef[0]},{self.magRef[1]},{self.magRef[2]}\n")
                         f.write(f"newSunRef,{self.sunRef[0]},{self.sunRef[1]},{self.sunRef[2]}\n")
-
-                print(f"measured sun vector: {sunMeas}\n")
-                print(f"reference sun vector: {self.sunRef}\n")
-                print(f"measured mag vector: {magMeas}\n")
-                print(f"reference mag vector: {self.magRef}\n")
-                print(f"measured gyro rates: {gyrMeas}\n")
-                print(f"Performing Estimation for sample {numSamples}...\n")
 
                 # Perform estimation!
                 Q_k1 = ekf.update(q=Q_k, gyr=gyrMeas, sun=sunMeas, mag=magMeas, magnetic_ref=self.magRef, sun_ref=self.sunRef)
@@ -171,8 +169,8 @@ class AD_ekf:
             numSamples += 1
 
             # DEBUG
-            print(f"Estimation complete. New state estimate: {Q_k1}\n")
-            print(f"New covariance: {P_k1}\n\n")
+            print(f"Estimation complete. New state estimate: {Q_k1}")
+            print(f"New covariance: {P_k1}\n")
 
             # Write to next row of csv file
             if self.saveRes:
