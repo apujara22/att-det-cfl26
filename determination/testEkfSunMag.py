@@ -35,7 +35,7 @@ class AD_ekf:
         """
         MOST IMPORTANT SETTING: select mode. set to 1 for test. set to 0 for flight
         """
-        self.testMode = 1
+        self.testMode = 0
         self.testingOutside = 0
 
         # for data collection (USER INPUTS)
@@ -62,34 +62,34 @@ class AD_ekf:
         self.adc_object = AD7998(AD7998_ADDR)
 
         if (self.testMode):
-            # """Configure Magnetometer"""
-            # self.pni_object = pni_rm3100.PniRm3100()
-            # self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
-            # self.pni_object.print_status_statements = False
+            """Configure Magnetometer"""
+            self.pni_object = pni_rm3100.PniRm3100()
+            self.i2cbus = smbus2.SMBus(1) # Opens /dev/i2c-1
+            self.pni_object.print_status_statements = False
 
-            # # Assign PNI Device Address
-            # # Default is I2C_ADDR_LL (0x20)
-            # #self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LH)
-            # if (self.testMode):
-            #     self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
+            # Assign PNI Device Address
+            # Default is I2C_ADDR_LL (0x20)
+            #self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LH)
+            if (self.testMode):
+                self.pni_object.assign_device_addr(self.pni_object.DeviceAddress.I2C_ADDR_LL)
 
-            # # Assign CCR, TMRC, CMM, POLL
-            # # self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-            # #                         y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
-            # #                         z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
-            # #self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
-            # self.pni_object.assign_cmm_byte(cmm_start=False)
-            # self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
+            # Assign CCR, TMRC, CMM, POLL
+            # self.pni_object.assign_xyz_ccr(x_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+            #                         y_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT, 
+            #                         z_ccr_in = self.pni_object.CcrRegister.CCR_DEFAULT)
+            #self.pni_object.assign_tmrc(self.pni_object.TmrcRegister.TMRC_37HZ)
+            self.pni_object.assign_cmm_byte(cmm_start=False)
+            self.pni_object.assign_poll_byte(poll_x=True, poll_y=True, poll_z=True)
 
-            # # Take the settings we've assigned and write them their respective registers on the Magnetometer 
-            # smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
+            # Take the settings we've assigned and write them their respective registers on the Magnetometer 
+            smbus_pni_rm3100.write_config(self.i2cbus, self.pni_object)
 
             """Configure IMU"""
             self.IMU = qwiic_icm20948.QwiicIcm20948()
             self.IMU.begin()
-            # self.IMU.setFullScaleRangeGyro(0b10)
+            self.IMU.setFullScaleRangeGyro(0b11)
 
-        self.gyroSensitivityScale = 32.8            # TODO: change if changing previous line!
+        self.gyroSensitivityScale = 16.4            # TODO: change if changing previous line!
             
 
     def estimationLoop(self):
