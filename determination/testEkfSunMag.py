@@ -48,7 +48,7 @@ class AD_ekf:
 
         # for plotting
         self.sunRef = self.refSunVec(41.839652, -84.750008, 0.26, datetime.datetime.now(ZoneInfo("UTC")))
-        if (self.testMode & self.testingOutside):
+        if (self.testMode and self.testingOutside):
             self.magRef = self.refMagVec(42.293267, -83.711680, 0.26)   # Ann Arbor lat/lon
         else:
             self.magRef = self.refMagVec(41.839652, -84.750008, 0.26)
@@ -327,8 +327,11 @@ class AD_ekf:
 
     # Calculate current reference magnetic field vector
     def refMagVec(self, lat, lon, alt):
-        if (self.testMode & (not self.testingOutside)):
+        if (self.testMode and (not self.testingOutside)):
             return np.array((-9, 38, 22))
+
+        if (lat == 0):
+            return self.magRef
 
         self.wmm = WMM(latitude=lat, longitude=lon, height=alt, date=datetime.date.today())
 
@@ -344,8 +347,11 @@ class AD_ekf:
 
     # Calculate current reference sun vector
     def refSunVec(self, lat, lon, alt, t):
-        if (self.testMode & (not self.testingOutside)):
+        if (self.testMode and (not self.testingOutside)):
             return np.array((1.0, 0.0, 0.0))
+
+        if (lat == 0):
+            return self.sunRef
         
         # Make sure time is timezone-aware
         if t.tzinfo is None:
