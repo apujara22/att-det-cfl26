@@ -186,8 +186,8 @@ class AD_ekf:
                     f.write(f"{sampleTime},{Q_k1[0]},{Q_k1[1]},{Q_k1[2]},{Q_k1[3]},{sunVolts[0]},{sunVolts[1]},{sunVolts[2]},{sunVolts[3]},{sunVolts[4]}\n")
                     # write covariance and Kalman gain every 10 seconds
                     if ((numSamples/self.rate) % 10 == 0):
-                        f.write(f"{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]},\n")
-                        f.write(f"{','.join(map(str, K_k1.flatten()))},\n")
+                        f.write(f"COVARIANCE,{P_k1[0,0]},{P_k1[0,1]},{P_k1[0,2]},{P_k1[0,3]},{P_k1[1,0]},{P_k1[1,1]},{P_k1[1,2]},{P_k1[1,3]},{P_k1[2,0]},{P_k1[2,1]},{P_k1[2,2]},{P_k1[2,3]},{P_k1[3,0]},{P_k1[3,1]},{P_k1[3,2]},{P_k1[3,3]},\n")
+                        f.write(f"KALMANGAIN,{','.join(map(str, K_k1.flatten()))},\n")
 
             # Transmit data to FSW
             if (not self.testMode):
