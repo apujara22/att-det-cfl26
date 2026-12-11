@@ -197,7 +197,6 @@ class AD_ekf:
             # Wait until it's time to sample again
             curTime = time.time()
             diffTime = sampleTime - curTime
-            numSamples += 1
 
             diffTime = time.time() - (sampleTime + (1/self.rate))
             if (diffTime) < 0:
