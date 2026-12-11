@@ -39,7 +39,7 @@ class AD_ekf:
         self.testingOutside = 0
 
         # for data collection (USER INPUTS)
-        self.rate = 0.5                                  # [Hz]
+        self.rate = 10                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0, 1, 0, 0])                # X pointing north, Z pointing up
