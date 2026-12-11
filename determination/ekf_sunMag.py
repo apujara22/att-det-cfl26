@@ -1034,6 +1034,8 @@ class EKF_SunMag:
 
         # Sun Reference Vector
         self.s_ref = np.copy(sref)
+        if np.linalg.norm(self.s_ref) == 0:
+            raise ValueError("Sun reference vector cannot be zero.")
         self.s_ref /= np.linalg.norm(self.s_ref)
         
     def _assert_validity_of_inputs(self):
