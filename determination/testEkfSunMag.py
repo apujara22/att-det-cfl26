@@ -42,7 +42,7 @@ class AD_ekf:
         self.rate = 10                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
-        self.q0 = np.array([0.6, 0.8, 0, 0])
+        self.q0 = np.array([0, 1, 0, 0])                # X pointing north, Z pointing up
         self.saveRes = True
         self.wmm = ahrs.utils.WMM(latitude=41.839652, longitude=-84.750008, height=1)    # Reading, MI. defaults to today using datetime
 
