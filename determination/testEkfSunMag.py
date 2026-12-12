@@ -38,10 +38,10 @@ class AD_ekf:
         self.testMode = 0
         self.testingOutside = 0
 
-        self.DEBUG = 1
+        self.DEBUG = 0
 
         # for data collection (USER INPUTS)
-        self.rate = 0.5                                  # [Hz]
+        self.rate = 10                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0, 1, 0, 0])                # X pointing north, Z pointing up
@@ -301,17 +301,18 @@ class AD_ekf:
         gyrY = gyrZraw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
         gyrZ = -gyrXraw / self.gyroSensitivityScale * np.pi / 180    # convert to [rad]
 
-        magX = -magZraw
-        magY = magXraw
-        magZ = -magYraw
+        magX = -magZraw * 1000
+        magY = magXraw * 1000
+        magZ = -magYraw * 1000
 
-        magMeas = np.array([magX, magY, magZ]) * 1000   # convert to [nT]
+        magMeas = np.array([magX, magY, magZ])   # converted to [nT]
         gyrMeas = np.array([gyrX, gyrY, gyrZ])
 
         # DEBUG
-        print(f"mag received from FSW: [{magX}, {magY}, {magZ}]")
-        print(f"gryo received from FSW: [{gyrX}, {gyrY}, {gyrZ}]\n")
-        print(f"GPS received from FSW: [{lat}, {lon}, {alt}]\n")        
+        if self.DEBUG:
+            print(f"mag received from FSW: [{magX}, {magY}, {magZ}]")
+            print(f"gryo received from FSW: [{gyrX}, {gyrY}, {gyrZ}]\n")
+            print(f"GPS received from FSW: [{lat}, {lon}, {alt}]\n")        
         
         return lat, lon, alt, magMeas, gyrMeas
 
@@ -385,146 +386,8 @@ class AD_ekf:
         return sunRef
 
 
-    def plot(self):
-
-        L = 0.5  # Half-length of box along each axis
-
-        vertices = L * np.array([
-            [-1, -1, -1],
-            [ 1, -1, -1],
-            [ 1,  1, -1],
-            [-1,  1, -1],
-            [-1, -1,  1],
-            [ 1, -1,  1],
-            [ 1,  1,  1],
-            [-1,  1,  1]
-        ])
-
-        # Pairs of vertex indices defining box edges
-        edges = [
-            (0, 1), (1, 2), (2, 3), (3, 0),
-            (4, 5), (5, 6), (6, 7), (7, 4),
-            (0, 4), (1, 5), (2, 6), (3, 7)
-        ]
-
-        # --------------------------------------------------
-        # SET UP 3D PLOT
-        # --------------------------------------------------
-
-        fig = plt.figure(figsize=(9, 8))
-        ax = fig.add_subplot(111, projection="3d")
-
-        ax.set_xlim(-1, 1)
-        ax.set_ylim(-1, 1)
-        ax.set_zlim(-1, 1)
-
-        ax.set_xlabel("Inertial X")
-        ax.set_ylabel("Inertial Y")
-        ax.set_zlabel("Inertial Z")
-        ax.set_box_aspect([1, 1, 1])
-        ax.set_title("Spacecraft Attitude Animation")
-
-        # Draw inertial-frame vectors ONCE; they remain fixed
-        ax.quiver(
-            0, 0, 0,
-            *self.magRef,
-            color="blue",
-            linewidth=2,
-            arrow_length_ratio=0.12,
-            label="B-field vector"
-        )
-
-        ax.quiver(
-            0, 0, 0,
-            *self.sunRef,
-            color="red",
-            linewidth=2,
-            arrow_length_ratio=0.12,
-            label="Sun Vector"
-        )
-
-        # Draw inertial coordinate axes
-        ax.quiver(0, 0, 0, 1.2, 0, 0, color="gray",
-                alpha=0.35, arrow_length_ratio=0.08)
-        ax.quiver(0, 0, 0, 0, 1.2, 0, color="gray",
-                alpha=0.35, arrow_length_ratio=0.08)
-        ax.quiver(0, 0, 0, 0, 0, 1.2, color="gray",
-                alpha=0.35, arrow_length_ratio=0.08)
-
-        # Spacecraft box edges
-        box_lines = []
-        for edge in edges:
-            line, = ax.plot([], [], [], color="black", linewidth=2)
-            box_lines.append(line)
-
-        # Optional body axes: X (orange), Y (green), Z (purple)
-        axis_length = 0.8
-        body_axes = [
-            ax.plot([], [], [], color="orange", linewidth=2)[0],
-            ax.plot([], [], [], color="green", linewidth=2)[0],
-            ax.plot([], [], [], color="purple", linewidth=2)[0]
-        ]
-
-        ax.legend(loc="upper left")
-
-        ax.view_init(elev=30, azim=45)
-
-        # --------------------------------------------------
-        # ANIMATION
-        # --------------------------------------------------
-
-        def update(i):
-            C = self.DCMs[i].T    # transpose b/c A represents ref to body
-
-            # Transform box vertices from body to inertial coordinates
-            vertices_inertial = (C @ vertices.T).T
-
-            # Update box edges
-            for line, (start, end) in zip(box_lines, edges):
-                p1 = vertices_inertial[start]
-                p2 = vertices_inertial[end]
-
-                line.set_data([p1[0], p2[0]], [p1[1], p2[1]])
-                line.set_3d_properties([p1[2], p2[2]])
-
-            # Update spacecraft body axes
-            unit_axes = np.eye(3)
-            colors_axes = body_axes
-
-            for j, line in enumerate(colors_axes):
-                direction = C @ unit_axes[j] * axis_length
-
-                line.set_data([0, direction[0]], [0, direction[1]])
-                line.set_3d_properties([0, direction[2]])
-
-            ax.set_title(
-                f"Attitude Estimation - EKF — Frame {i + 1}/{len(self.DCMs)}"
-            )
-
-            return box_lines + body_axes
-
-
-        ani = FuncAnimation(
-            fig,
-            update,
-            frames=len(self.DCMs),
-            interval=750,
-            blit=False
-        )
-
-        plt.tight_layout()
-
-        ani.save("spacecraft_attitude_ekf.mp4", writer="ffmpeg", fps=8)
-
-        #plt.close()
-
-
     def main(self):
         self.estimationLoop()
-        # plot2d(Q, magTrue, self.q0)
-        self.plot()
-
-
 
 if __name__ == "__main__":
     filter = AD_ekf()
