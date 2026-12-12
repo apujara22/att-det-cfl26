@@ -38,8 +38,10 @@ class AD_ekf:
         self.testMode = 0
         self.testingOutside = 0
 
+        self.DEBUG = 0
+
         # for data collection (USER INPUTS)
-        self.rate = 10                                  # [Hz]
+        self.rate = 0.5                                  # [Hz]
         self.fileRegen = 300                            # [sec]
         self.processNoise = [(0.015*180/np.pi)**2/(1/self.rate), 0.3**2, 1.2**2/(1/self.rate)]    # [1 sigma]
         self.q0 = np.array([0, 1, 0, 0])                # X pointing north, Z pointing up
@@ -141,10 +143,11 @@ class AD_ekf:
                 lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
                 print(f"GPS data received: lat = {lat}, lon = {lon}, alt = {alt}")
 
-            print(f"measured sun vector: {sunMeas}")
-            print(f"measured mag vector: {magMeas}")
-            print(f"measured gyro rates: {gyrMeas}\n")
-            print(f"Performing Estimation for sample {numSamples}...")
+            if self.DEBUG:
+                print(f"measured sun vector: {sunMeas}")
+                print(f"measured mag vector: {magMeas}")
+                print(f"measured gyro rates: {gyrMeas}\n")
+                print(f"Performing Estimation for sample {numSamples}...")
 
             # Calculate reference vectors, only every minute
             if ((numSamples/self.rate) % 60 == 0):
@@ -230,11 +233,11 @@ class AD_ekf:
         plusZ = sunMeas[3]
 
         # DEBUG: PRINT
-        print(f"+X: {plusX}")
-        print(f"-X: {minusX}")
-        print(f"+Y: {plusY}")
-        print(f"-Y: {minusY}")
-        print(f"+Z: {plusZ}")
+        # print(f"+X: {plusX}")
+        # print(f"-X: {minusX}")
+        # print(f"+Y: {plusY}")
+        # print(f"-Y: {minusY}")
+        # print(f"+Z: {plusZ}")
 
         sunZ = plusZ            # this assumes that the Sun is always above the vehicle
         if (abs(minusX) > plusX):
@@ -285,7 +288,7 @@ class AD_ekf:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind((LISTEN_IP, LISTEN_PORT))
 
-        print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")
+        #print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")    # removed to reduce terminal output
         data, addr = sock.recvfrom(1024)
         print(f"Received data from: {addr}\n")
         sock.close()
@@ -306,9 +309,9 @@ class AD_ekf:
         gyrMeas = np.array([gyrX, gyrY, gyrZ])
 
         # DEBUG
-        # print(f"mag: [{magX}, {magY}, {magZ}]")
-        # print(f"gryo: [{gyrX}, {gyrY}, {gyrZ}]\n")
-        # print(f"gryo: [{accelX}, {accelY}, {accelZ}]\n")        
+        print(f"mag received from FSW: [{magX}, {magY}, {magZ}]")
+        print(f"gryo received from FSW: [{gyrX}, {gyrY}, {gyrZ}]\n")
+        print(f"GPS received from FSW: [{lat}, {lon}, {alt}]\n")        
         
         return lat, lon, alt, magMeas, gyrMeas
 
