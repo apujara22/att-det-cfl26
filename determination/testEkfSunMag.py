@@ -38,7 +38,7 @@ class AD_ekf:
         self.testMode = 0
         self.testingOutside = 0
 
-        self.DEBUG = 0
+        self.DEBUG = 1
 
         # for data collection (USER INPUTS)
         self.rate = 0.5                                  # [Hz]
