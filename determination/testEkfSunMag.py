@@ -141,13 +141,15 @@ class AD_ekf:
                 alt = 0.26        # km above mean sea level
             else:
                 lat, lon, alt, magMeas, gyrMeas = self.receiveDataFromFSW()
-                print(f"GPS data received: lat = {lat}, lon = {lon}, alt = {alt}")
+                if self.DEBUG:
+                    print(f"GPS data received: lat = {lat}, lon = {lon}, alt = {alt}")
 
             if self.DEBUG:
                 print(f"measured sun vector: {sunMeas}")
                 print(f"measured mag vector: {magMeas}")
                 print(f"measured gyro rates: {gyrMeas}\n")
-                print(f"Performing Estimation for sample {numSamples}...")
+            
+            print(f"Performing Estimation for sample {numSamples}...")
 
             # Calculate reference vectors, only every minute
             if ((numSamples/self.rate) % 60 == 0):
@@ -173,7 +175,7 @@ class AD_ekf:
             numSamples += 1
 
             # DEBUG
-            # print(f"Estimation complete. New state estimate: {Q_k1}")
+            print(f"Estimation complete. New state estimate: {Q_k1}")
             # print(f"New covariance: {P_k1}\n")
 
             # Write to next row of csv file
@@ -262,7 +264,8 @@ class AD_ekf:
 
         # Process measurements
         while not smbus_pni_rm3100.read_status(self.i2cbus, self.pni_object):
-            print("waiting for DRDY line to go high before collecting mag meas")
+            if self.DEBUG:
+                print("waiting for DRDY line to go high before collecting mag meas")
             time.sleep(0.001)
         xNorth, yEast, zDown = smbus_pni_rm3100.read_meas(self.i2cbus, self.pni_object)
         magX = -zDown
@@ -290,7 +293,8 @@ class AD_ekf:
 
         #print(f"Listening on {LISTEN_IP}:{LISTEN_PORT}...")    # removed to reduce terminal output
         data, addr = sock.recvfrom(1024)
-        print(f"Received data from: {addr}\n")
+        if self.DEBUG:
+            print(f"Received data from: {addr}\n")
         sock.close()
 
         accelX, accelY, accelZ, gyrXraw, gyrYraw, gyrZraw, magXraw, magYraw, magZraw, lat, lon, alt = struct.unpack('!12f', data[:48])
@@ -327,7 +331,8 @@ class AD_ekf:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.sendto(packet, (TARGET_IP, TARGET_PORT))
 
-        print(f"Sent data to {TARGET_IP}")      # took out " : {packet}"
+        if self.DEBUG:
+            print(f"Sent data to {TARGET_IP}")      # took out " : {packet}"
         sock.close()
 
     # Calculate current reference magnetic field vector
